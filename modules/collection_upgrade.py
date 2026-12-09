@@ -24,6 +24,18 @@ def _week_key():
 def _balance_field(user_doc):
     return "coins" if "coins" in user_doc else "balance"
 
+def _rarity_key(value):
+    raw = " ".join(str(value or "Common").casefold().split()).strip()
+    canonical = (
+        "premium edition", "transcendent", "legendary", "uncommon",
+        "common", "celestial", "ultimate", "supreme", "eternal",
+        "mythic", "divine", "epic", "rare",
+    )
+    for rarity in canonical:
+        if raw == rarity or raw.endswith(" " + rarity):
+            return rarity
+    return raw
+
 
 async def weekly_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
@@ -133,10 +145,10 @@ async def chest_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     kind = context.args[0].lower()
     cost, label, allowed_rarities = CHESTS[kind]
-    allowed = {rarity.casefold() for rarity in allowed_rarities}
+    allowed = {_rarity_key(rarity) for rarity in allowed_rarities}
     cards = [
         item for item in cards_col.find()
-        if str(item.get("rarity", "Common")).casefold() in allowed
+        if _rarity_key(item.get("rarity", "Common")) in allowed
     ]
     if not cards:
         await update.effective_message.reply_text("❌ ဒီ Chest အမျိုးအစားအတွက် သက်ဆိုင်ရာ Rarity ကတ် မရှိသေးပါ။")
