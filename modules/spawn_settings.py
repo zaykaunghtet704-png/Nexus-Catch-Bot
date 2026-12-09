@@ -122,30 +122,33 @@ async def drop_rates_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def set_spawn_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
-    user_id = user.id if user else 0
     chat = update.effective_chat
-    if not _is_owner(user_id):
-        await update.effective_message.reply_text("❌ ဤ Command ကို Bot Owner သာ အသုံးပြုနိုင်ပါသည်။")
+    if not user or not _is_owner(user.id):
+        await update.effective_message.reply_text("❌ ဒီ Command ကို Bot Owner သာ အသုံးပြုနိုင်ပါသည်။")
         return
-    if not chat or chat.type not in ("group", "supergroup"):
+    if not chat or chat.type != "private":
         await update.effective_message.reply_text(
-            "❌ Count သတ်မှတ်လိုသော Group ထဲတွင် /setspawn [အရေအတွက်] ကို အသုံးပြုပါ။"
+            "❌ /setspawn ကို Bot ရဲ့ Private DM ထဲမှာသာ သတ်မှတ်နိုင်ပါသည်။"
         )
         return
     if not context.args or not context.args[0].isdigit():
-        await update.effective_message.reply_text("အသုံးပြုပုံ: /setspawn [စာစောင်အရေအတွက်]")
+        await update.effective_message.reply_text(
+            "အသုံးပြုပုံ: /setspawn [စာစောင်အရေအတွက်]\nဥပမာ: /setspawn 100"
+        )
         return
     threshold = int(context.args[0])
-    if not 5 <= threshold <= 100000:
-        await update.effective_message.reply_text("❌ 5 မှ 100000 အတွင်း ထည့်ပါ။")
+    if not 1 <= threshold <= 100000:
+        await update.effective_message.reply_text("❌ 1 မှ 100000 အတွင်း ထည့်ပါ။")
         return
-    chats_col.update_one(
-        {"chat_id": chat.id},
-        {"$set": {"spawn_threshold": threshold, "chat_title": chat.title or "Group"}},
+    db["spawn_settings"].update_one(
+        {"key": "global"},
+        {"$set": {"message_threshold": threshold, "updated_by": user.id}},
         upsert=True,
     )
     await update.effective_message.reply_text(
-        f"✅ ယခု Group တွင် စာ <b>{threshold}</b> စောင်ပြည့်တိုင်း Card Drop ဖြစ်ပါမည်။",
+        f"✅ <b>GLOBAL SPAWN COUNT UPDATED</b>\n"
+        f"Group အားလုံးတွင် Message {threshold} စောင်ပြည့်တိုင်း Card Drop ဖြစ်ပါမည်။\n"
+        "Group တစ်ခုစီ၏ Message Count ကိုတော့ သီးခြားစီ ရေတွက်ပါမည်။",
         parse_mode=ParseMode.HTML,
     )
 
