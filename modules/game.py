@@ -18,10 +18,17 @@ weekly_catches_col = db["weekly_catches"]
 group_stats_col = db["group_stats"]
 DEFAULT_SPAWN_THRESHOLD = 100
 
+# Rare, Epic, Legendary နှင့် Mythic ကို ပုံမှန်ဖမ်းယူနိုင်သည်။
+# ထို့ထက်မြင့်သော Tier များကို Human Check ဖြင့် Auto-catch ကာကွယ်သည်။
 HIGH_RARITIES = {
-    "Legendary", "Mythic", "Divine", "Celestial", "Eternal",
-    "Ultimate", "Supreme", "Transcendent", "Premium Edition",
+    "Ancient", "Divine", "Immortal", "Cosmic", "Primordial",
+    "Omnipotent", "Transcendent", "Celestial", "Eternal",
+    "Ultimate", "Supreme", "Premium Edition",
 }
+
+def _rarity_key(value):
+    """Rarity label မှ emoji များဖယ်ပြီး အမည်ကို တစ်ပုံစံတည်း ပြောင်းသည်။"""
+    return "".join(ch for ch in str(value or "").casefold() if ch.isalnum() or ch.isspace()).strip()
 
 def _utcnow():
     return datetime.now(timezone.utc)
@@ -133,13 +140,11 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     }
     emoji = styles.get(rarity, "🎴")
     caption = (
-        "╭━━━━━━━━━━━━━━━━━━╮\n"
-        f"      {emoji} <b>NEXUS CARD DROP</b> {emoji}\n"
-        "╰━━━━━━━━━━━━━━━━━━╯\n\n"
-        f"🎬 <b>Anime:</b> {escape(str(spawned_card.get('anime', 'Unknown')))}\n"
-        f"💎 <b>Rarity:</b> <b>{escape(rarity)}</b>\n\n"
-        "🔎 <b>Who will claim this character?</b>\n"
-        "ဖမ်းယူရန် <code>/catch [Character Name]</code> ရိုက်ပါ။"
+        "✦ <b>NEXUS DROP</b> ✦\n"
+        f"<b>Anime:</b> {escape(str(spawned_card.get('anime', 'Unknown')))}\n"
+        f"<b>Rarity:</b> {escape(rarity)}\n\n"
+        "<b>WHO WILL CLAIM?</b>\n"
+        "<code>/maybe Character Name</code>"
     )
     try:
         image_url = spawned_card.get("img_url") or spawned_card.get("image")
@@ -157,7 +162,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     if not chat or not user or not message:
         return
     if not context.args:
-        await message.reply_text("❌ အသုံးပြုပုံ: /catch [Character Name] [Verification Answer]")
+        await message.reply_text("❌ အသုံးပြုပုံ: /maybe [Character Name] [Verification Answer]")
         return
 
     # Last numeric argument is a human verification answer for high-rarity cards.
@@ -184,13 +189,14 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                 error_message = "❌ Character အမည် မှားနေပါသည်။"
             else:
                 rarity = str(actual_card.get("rarity", "Common"))
+                protected_rarity = _rarity_key(rarity) in {_rarity_key(x) for x in HIGH_RARITIES}
                 spawned_at = _parse_time((chat_doc or {}).get("spawned_at"))
-                min_wait = 2 if rarity not in HIGH_RARITIES else 5
+                min_wait = 5 if protected_rarity else 2
                 if spawned_at and (now - spawned_at).total_seconds() < min_wait:
                     remaining = max(1, int(min_wait - (now - spawned_at).total_seconds()))
                     error_message = f"⏳ Card ကို သေချာကြည့်ပြီး {remaining} စက္ကန့်နောက်မှ ပြန်ဖမ်းပါ။"
 
-                if not error_message and rarity in HIGH_RARITIES:
+                if not error_message and protected_rarity:
                     account = users_col.find_one({"user_id": user.id}) or {}
                     pending = account.get("catch_verification") or {}
                     valid_pending = (
@@ -209,11 +215,11 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
                             }}},
                             upsert=True,
                         )
-                        error_message = f"🛡️ <b>HUMAN CHECK</b>\nAuto-catch ကာကွယ်ရန် <b>{a} + {b} = ?</b> ကို ဖြေပါ။\nပြီးလျှင် <code>/catch {escape(str(actual_card.get('name', '')))} [အဖြေ]</code> ရိုက်ပါ။"
+                        error_message = f"🛡️ <b>HUMAN CHECK</b>\nAuto-catch ကာကွယ်ရန် <b>{a} + {b} = ?</b> ကို ဖြေပါ။\nပြီးလျှင် <code>/maybe {escape(str(actual_card.get('name', '')))} [အဖြေ]</code> ရိုက်ပါ။"
                     elif answer is None:
                         error_message = "🛡️ အတည်ပြုရန် သင်္ချာမေးခွန်းအဖြေကို Command နောက်ဆုံးတွင် ထည့်ပါ။"
                     elif answer != int(pending.get("answer", -1)):
-                        error_message = "❌ အဖြေမှားနေပါသည်။ /catch ဖြင့် ပြန်စမ်းပါ။"
+                        error_message = "❌ အဖြေမှားနေပါသည်။ /maybe ဖြင့် ပြန်စမ်းပါ။"
                     else:
                         users_col.update_one({"user_id": user.id}, {"$unset": {"catch_verification": ""}})
 
@@ -298,7 +304,7 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 def get_game_handlers():
     return [
         CommandHandler("setspawn", set_spawn_threshold, block=False),
-        CommandHandler(["catch", "roll"], catch_command, block=False),
+        CommandHandler(["maybe", "roll"], catch_command, block=False),
         CommandHandler("collection", collection_command, block=False),
         CommandHandler("leaderboard", leaderboard_command, block=False),
         MessageHandler(filters.TEXT & (~filters.COMMAND) & (~filters.ChatType.PRIVATE), message_counter, block=False),
