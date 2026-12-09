@@ -295,16 +295,18 @@ async def send_harem_page(chat_id: int, user_id: int, user_name: str, page: int,
             c_id = c.get("card_id") or c.get("id", "000")
             c_name = c.get("name", "Unknown")
             c_rarity = c.get("rarity", "Common")
-            key = (c_id, c_name, c_rarity)
+            c_decoration = c.get("decoration_name") or ""
+            key = (c_id, c_name, c_rarity, c_decoration)
             card_counts[key] = card_counts.get(key, 0) + 1
 
         display_style = user_doc.get("harem_display_style", "detailed")
-        for (c_id, c_name, c_rarity), count in card_counts.items():
+        for (c_id, c_name, c_rarity, c_decoration), count in card_counts.items():
             icon = RARITY_ICONS.get(c_rarity, "🧊")
+            decoration_label = f" 🎨 <i>{escape(str(c_decoration))}</i>" if c_decoration else ""
             if display_style == "compact":
-                text_lines.append(f"{icon} <code>{c_id}</code> <b>{escape(c_name)}</b> ×{count}")
+                text_lines.append(f"{icon} <code>{c_id}</code> <b>{escape(c_name)}</b> ×{count}{decoration_label}")
             else:
-                text_lines.append(f"<code>{c_id}</code> | {icon} | <b>{escape(c_name)}</b> (x{count})")
+                text_lines.append(f"<code>{c_id}</code> | {icon} | <b>{escape(c_name)}</b> (x{count}){decoration_label}")
 
         text_lines.append("")
 
