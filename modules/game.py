@@ -74,7 +74,13 @@ async def set_spawn_threshold(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat = update.effective_chat
-    if not chat or chat.type == "private":
+    message = update.effective_message
+    sender = update.effective_user
+    # Count member messages of every supported type (text, photo/caption,
+    # sticker, GIF, video, voice, audio, document), but never bot messages.
+    if not chat or chat.type not in ("group", "supergroup") or not message:
+        return
+    if sender and sender.is_bot:
         return
     chat_id = chat.id
     spawned_card = None
