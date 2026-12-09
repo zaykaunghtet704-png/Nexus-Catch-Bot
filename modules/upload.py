@@ -50,10 +50,10 @@ RARITY_STRS.update({
     "cosmic": "🌌 Cosmic",
     "primordial": "🔱 Primordial",
     "omnipotent": "👁️ Omnipotent",
-    "transcendent": "♾️ Transcendent",
+    "transcendent": "🌠 Transcendent",
     "crossverse": "💎 CrossVerse",
     "cataphract": "⚔️ Cataphract",
-    "supreme": "🔮 Supreme"
+    "supreme": "🌀 Supreme"
 })
 
 WRONG_FORMAT = (
