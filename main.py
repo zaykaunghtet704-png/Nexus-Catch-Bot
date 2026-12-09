@@ -292,7 +292,12 @@ def main() -> None:
     # --------------------------------------
 
     for handler in get_game_handlers():
-        app.add_handler(handler)
+        # Run group message counting in its own handler group so earlier
+        # handlers cannot consume the update before the spawn counter sees it.
+        if isinstance(handler, MessageHandler):
+            app.add_handler(handler, group=10)
+        else:
+            app.add_handler(handler)
 
     # --------------------------------------
     # HAREM
