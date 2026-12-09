@@ -121,13 +121,16 @@ async def drop_rates_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
     )
 
 async def set_spawn_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    user_id = update.effective_user.id
+    user = update.effective_user
+    user_id = user.id if user else 0
     chat = update.effective_chat
     if not _is_owner(user_id):
         await update.effective_message.reply_text("❌ ဤ Command ကို Bot Owner သာ အသုံးပြုနိုင်ပါသည်။")
         return
-    if not chat or chat.type == "private":
-        await update.effective_message.reply_text("❌ Group ထဲတွင် အသုံးပြုပါ။")
+    if not chat or chat.type not in ("group", "supergroup"):
+        await update.effective_message.reply_text(
+            "❌ Count သတ်မှတ်လိုသော Group ထဲတွင် /setspawn [အရေအတွက်] ကို အသုံးပြုပါ။"
+        )
         return
     if not context.args or not context.args[0].isdigit():
         await update.effective_message.reply_text("အသုံးပြုပုံ: /setspawn [စာစောင်အရေအတွက်]")
@@ -147,9 +150,9 @@ async def set_spawn_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     )
 
 def get_spawn_settings_handlers():
-    # /setspawn ကို modules.game က တစ်နေရာတည်းတွင် ကိုင်တွယ်သည်။
-    # Duplicate handler မဖြစ်စေရန် ဤနေရာတွင် setdrop/droprates သာထားသည်။
+    # Spawn threshold ကို Bot Owner တစ်ဦးတည်းသာ သတ်မှတ်နိုင်သည်။
     return [
+        CommandHandler("setspawn", set_spawn_command, block=False),
         CommandHandler("setdrop", set_drop_command, block=False),
         CommandHandler("droprates", drop_rates_command, block=False),
     ]
