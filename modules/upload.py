@@ -1,3 +1,4 @@
+import os
 import re
 import aiohttp
 from database import ReturnDocument
@@ -7,10 +8,14 @@ from telegram.ext import ContextTypes, CommandHandler
 
 # Config နှင့် Database Import ပြုလုပ်ခြင်း
 try:
-    from config import OWNER_ID, CHARA_CHANNEL_ID
-except ImportError:
-    OWNER_ID = 0
-    CHARA_CHANNEL_ID = 0
+    from config import OWNER_ID
+except (ImportError, AttributeError):
+    OWNER_ID = int(os.getenv("OWNER_ID", "0") or 0)
+
+try:
+    from config import CHARA_CHANNEL_ID
+except (ImportError, AttributeError):
+    CHARA_CHANNEL_ID = os.getenv("CHARA_CHANNEL_ID", "0") or "0"
 
 from database import db, cards_col, sudo_col
 
@@ -22,13 +27,13 @@ RARITY_MAP = {
     4: "🟣 Epic",
     5: "🟡 Legendary",
     6: "🔴 Mythic",
-    7: "🟠 Ancient",
-    8: "🔮 Divine",
-    9: "👑 Immortal",
-    10: "🌌 Cosmic",
-    11: "🔱 Primordial",
-    12: "👁️ Omnipotent",
-    13: "♾️ Transcendent"
+    7: "⚜️ Divine",
+    8: "🌌 Celestial",
+    9: "♾️ Eternal",
+    10: "⚡ Ultimate",
+    11: "🌀 Supreme",
+    12: "🌠 Transcendent",
+    13: "👑 Premium Edition",
 }
 
 RARITY_STRS = {v.lower(): v for v in RARITY_MAP.values()}
