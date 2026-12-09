@@ -107,9 +107,10 @@ def _mission_progress(user_id):
     daily_done = _date_key(_parse_dt(user.get("last_daily"))) == today if _parse_dt(user.get("last_daily")) else False
 
     caught = 0
+    non_catch_sources = {"market", "chest", "gift", "promo", "auction", "admin", "coin_gacha", "gem_gacha"}
     for card in inventory_col.find({"user_id": int(user_id)}):
         stamp = _parse_dt(card.get("obtained_at"))
-        if stamp and _date_key(stamp) == today:
+        if card.get("source") not in non_catch_sources and stamp and _date_key(stamp) == today:
             caught += 1
 
     gacha_draws = 0
