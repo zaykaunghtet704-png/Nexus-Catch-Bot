@@ -84,7 +84,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             {"$set": {"chat_title": chat.title or "Group Chat"}},
             upsert=True
         )
-        await update.message.reply_text("╭━━━━━━━━━━━━━━━━━━╮\n   🃏 <b>NEXUS CATCH ACTIVE</b>\n╰━━━━━━━━━━━━━━━━━━╯\n\n✨ ကတ်များဖမ်းယူရန် အဆင်သင့်ဖြစ်ပါပြီ!\n🎯 <b>/catch</b> ကို စမ်းသုံးကြည့်ပါ။", parse_mode=ParseMode.HTML)
+        await update.message.reply_text("╭━━━━━━━━━━━━━━━━━━╮\n   🃏 <b>NEXUS CATCH ACTIVE</b>\n╰━━━━━━━━━━━━━━━━━━╯\n\n✨ ကတ်များဖမ်းယူရန် အဆင်သင့်ဖြစ်ပါပြီ!\n🎯 <b>/maybe</b> ကို စမ်းသုံးကြည့်ပါ။", parse_mode=ParseMode.HTML)
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
@@ -92,7 +92,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "       📚 <b>NEXUS CATCH • HELP</b>\n"
         "╰━━━━━━━━━━━━━━━━━━╯\n\n"
         "🌟 <b>COLLECTION</b>\n"
-        "├ 🃏 <code>/catch</code> — ကတ်ဖမ်းရန်\n"
+        "├ 🃏 <code>/maybe</code> — ကတ်ဖမ်းရန်\n"
         "├ 📚 <code>/harem</code> — ကတ်စုဆောင်းမှုကြည့်ရန်\n"
         "├ 🔎 <code>/check</code> — Card ID စစ်ရန်\n"
         "└ 👤 <code>/profile</code> — ကိုယ်ရေးအချက်အလက်\n\n"
