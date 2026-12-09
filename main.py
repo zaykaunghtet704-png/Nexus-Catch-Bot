@@ -292,9 +292,9 @@ def main() -> None:
     # --------------------------------------
 
     for handler in get_game_handlers():
-        # Run group message counting in its own handler group so earlier
-        # handlers cannot consume the update before the spawn counter sees it.
-        if isinstance(handler, MessageHandler):
+        # Keep the message counter in its own group. Other game handlers
+        # remain in the default group and retain their normal registration.
+        if getattr(handler, "callback", None).__name__ == "message_counter":
             app.add_handler(handler, group=10)
         else:
             app.add_handler(handler)
