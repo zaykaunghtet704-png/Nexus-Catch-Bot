@@ -345,7 +345,6 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 def get_game_handlers():
     return [
-        CommandHandler("setspawn", set_spawn_threshold, block=False),
         CommandHandler(["maybe", "roll"], catch_command, block=False),
         CommandHandler("collection", collection_command, block=False),
         CommandHandler("leaderboard", leaderboard_command, block=False),
