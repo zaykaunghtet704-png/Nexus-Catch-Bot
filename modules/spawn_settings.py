@@ -34,12 +34,16 @@ def get_drop_rates() -> dict:
             for rarity in RARITIES}
 
 def _rarity_key(value):
-    raw = " ".join(str(value or "Common").casefold().split()).strip()
+    """Emoji/prefix/suffix များပါသော်လည်း canonical rarity ကို ရှာပေးသည်။"""
+    raw = "".join(
+        ch for ch in " ".join(str(value or "Common").casefold().split())
+        if ch.isalnum() or ch.isspace()
+    ).strip()
     for rarity in sorted(RARITIES, key=len, reverse=True):
-        key = rarity.casefold()
-        if raw == key or raw.endswith(" " + key):
+        key = "".join(ch for ch in rarity.casefold() if ch.isalnum() or ch.isspace()).strip()
+        if raw == key or raw.endswith(" " + key) or raw.startswith(key + " "):
             return rarity
-    return str(value or "Common")
+    return raw.title() or "Common"
 
 
 def choose_weighted_card(cards: list):
@@ -143,8 +147,9 @@ async def set_spawn_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     )
 
 def get_spawn_settings_handlers():
+    # /setspawn ကို modules.game က တစ်နေရာတည်းတွင် ကိုင်တွယ်သည်။
+    # Duplicate handler မဖြစ်စေရန် ဤနေရာတွင် setdrop/droprates သာထားသည်။
     return [
-        CommandHandler(["setspawn", "changetime"], set_spawn_command, block=False),
         CommandHandler("setdrop", set_drop_command, block=False),
         CommandHandler("droprates", drop_rates_command, block=False),
     ]
