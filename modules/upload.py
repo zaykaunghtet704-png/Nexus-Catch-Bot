@@ -101,9 +101,8 @@ def _next_id() -> str:
 def _char_caption(char: dict, uploader_id: int, uploader_name: str) -> str:
     return (
         f"🍀 <b>Name:</b> {char['name']}\n"
-        f"🍋 <b>Rarity:</b> {char['rarity']}\n"
-        f"🌸 <b>Anime:</b> {char['anime']}\n"
-        f"🌱 <b>ID:</b> {char['id']}\n\n"
+        f"💎 <b>Rarity:</b> {char['rarity']}\n"
+        f"🆔 <b>ID:</b> <code>{char['id']}</code>\n\n"
         f"Added by <a href='tg://user?id={uploader_id}'>{uploader_name}</a>"
     )
 
