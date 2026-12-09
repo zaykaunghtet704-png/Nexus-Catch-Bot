@@ -189,6 +189,7 @@ async def post_init(application: Application) -> None:
         BotCommand("harem", "မိမိ၏ Character ကတ်များကြည့်ရန်"),
         BotCommand("profile", "မိမိ Profile နှင့် Stats ကြည့်ရန်"),
         BotCommand("maybe", "ကတ်ဖမ်းရန်"),
+        BotCommand("w", "လက်ရှိကျနေသော ကတ်အမည်ကြည့်ရန်"),
         BotCommand("daily", "နေ့စဉ် ဆုလာဘ်ယူရန်"),
         BotCommand("balance", "လက်ကျန် Coins/Gems ကြည့်ရန်"),
         BotCommand("gacha", "Gacha အချက်အလက်နှင့် Draw Commands"),
