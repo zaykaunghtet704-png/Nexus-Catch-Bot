@@ -33,6 +33,11 @@ if MODULES_DIR not in sys.path:
 # ==========================================
 
 try:
+    from modules.group_notifications import get_group_notification_handlers
+except ImportError:
+    from group_notifications import get_group_notification_handlers
+
+try:
     from modules.start import get_start_handlers
 except ImportError:
     from start import get_start_handlers
@@ -254,6 +259,10 @@ def main() -> None:
 
     app.add_error_handler(error_handler)
 
+    # Notify the configured card channel when the bot is added to a group.
+    for handler in get_group_notification_handlers():
+        app.add_handler(handler)
+
     # --------------------------------------
     # FORCE JOIN MIDDLEWARE (ပထမဆုံး အမြဲစစ်ဆေးမည်)
     # --------------------------------------
@@ -413,6 +422,7 @@ def main() -> None:
             "message",
             "callback_query",
             "inline_query",
+            "my_chat_member",
         ],
     )
 
