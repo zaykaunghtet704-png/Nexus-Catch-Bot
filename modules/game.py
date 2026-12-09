@@ -113,7 +113,9 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 chat_doc["active_card"] = None
                 chat_doc["spawned_at"] = None
                 chat_doc["message_count"] = 0
-            threshold = max(1, int(chat_doc.get("spawn_threshold", DEFAULT_SPAWN_THRESHOLD) or DEFAULT_SPAWN_THRESHOLD))
+            # Owner DM မှ သတ်မှတ်ထားသော Global Threshold ကို Group အားလုံးတွင် အသုံးပြုသည်။
+            global_spawn_settings = db["spawn_settings"].find_one({"key": "global"}) or {}
+            threshold = max(1, int(global_spawn_settings.get("message_threshold", DEFAULT_SPAWN_THRESHOLD) or DEFAULT_SPAWN_THRESHOLD))
             count = int(chat_doc.get("message_count", 0) or 0) + 1
             if count < threshold:
                 chats_col.update_one(
