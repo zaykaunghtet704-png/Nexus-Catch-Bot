@@ -2,7 +2,7 @@
 import random
 from datetime import datetime, timezone
 from html import escape
-from telegram import Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, CopyTextButton
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes, CommandHandler, MessageHandler, filters
 
@@ -201,6 +201,36 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             logging.getLogger(__name__).exception("Could not clear failed drop state for %s", chat_id)
 
 
+async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Show the current group's active drop card name with a native copy button."""
+    chat = update.effective_chat
+    message = update.effective_message
+    if not chat or chat.type not in ("group", "supergroup") or not message:
+        if message:
+            await message.reply_text("❌ /w ကို Card Drop ရှိတဲ့ Group ထဲမှာပဲ အသုံးပြုနိုင်ပါတယ်။")
+        return
+    try:
+        chat_doc = chats_col.find_one({"chat_id": chat.id}) or {}
+        card = chat_doc.get("active_card") or SPAWNED_CARDS.get(chat.id)
+    except Exception:
+        card = SPAWNED_CARDS.get(chat.id)
+    if not card:
+        await message.reply_text("❌ ဒီ Group မှာ လက်ရှိဖမ်းယူရန် Card မရှိသေးပါ။")
+        return
+    name = str(card.get("name") or "").strip()
+    if not name:
+        await message.reply_text("❌ လက်ရှိ Card အမည်ကို ရှာမတွေ့ပါ။")
+        return
+    keyboard = InlineKeyboardMarkup([[
+        InlineKeyboardButton("📋 Copy Name", copy_text=CopyTextButton(text=name))
+    ]])
+    await message.reply_text(
+        f"🎴 <b>Current Card Name</b>\n\n<code>{escape(name)}</code>",
+        parse_mode=ParseMode.HTML,
+        reply_markup=keyboard,
+    )
+
+
 async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     chat, user, message = update.effective_chat, update.effective_user, update.effective_message
     if not chat or not user or not message:
@@ -348,6 +378,7 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
 def get_game_handlers():
     return [
         CommandHandler(["maybe", "roll"], catch_command, block=False),
+        CommandHandler("w", card_name_command, block=False),
         CommandHandler("collection", collection_command, block=False),
         CommandHandler("leaderboard", leaderboard_command, block=False),
         MessageHandler(filters.ChatType.GROUPS & (~filters.COMMAND) & (~filters.StatusUpdate.ALL), message_counter, block=False),
