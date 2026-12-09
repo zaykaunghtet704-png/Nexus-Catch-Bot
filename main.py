@@ -139,6 +139,11 @@ except ImportError:
         def get_inline_search_handlers():
             return []
 
+try:
+    from modules.full_economy import get_full_economy_handlers
+except ImportError:
+    from full_economy import get_full_economy_handlers
+
 
 # ==========================================
 # LOGGING
@@ -185,6 +190,12 @@ async def post_init(application: Application) -> None:
         BotCommand("coindraw", "2,000 Coins ဖြင့် Card Draw"),
         BotCommand("gemdraw", "20 Gems ဖြင့် Card Draw"),
         BotCommand("shop", "Item ဆိုင်ကြည့်ရန်"),
+        BotCommand("economy", "Full Economy Menu"),
+        BotCommand("missions", "Daily Missions"),
+        BotCommand("event", "Weekly Event"),
+        BotCommand("eventtop", "Event Leaderboard"),
+        BotCommand("limitedshop", "Limited-Time Shop"),
+        BotCommand("cosmetics", "Decoration Inventory"),
         BotCommand("market", "ကတ် အရောင်းအဝယ်ဈေးကွက်"),
         BotCommand("top", "Top Collectors စာရင်း"),
         BotCommand("ctop", "Top Characters စာရင်း"),
@@ -261,6 +272,13 @@ def main() -> None:
     # Basic extra commands (Daily, Shop direct commands)
     app.add_handler(CommandHandler("daily", daily_command))
     app.add_handler(CommandHandler("shop", shop_command))
+
+    # --------------------------------------
+    # FULL ECONOMY (new additive collections)
+    # --------------------------------------
+    for handler in get_full_economy_handlers():
+        app.add_handler(handler, group=2)
+
 
     # --------------------------------------
     # USER COMMANDS
