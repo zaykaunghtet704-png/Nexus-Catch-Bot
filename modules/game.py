@@ -95,7 +95,18 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 if not chat_doc:
                     return
             if chat_doc.get("active_card"):
-                return
+                active_at = _parse_time(chat_doc.get("spawned_at"))
+                # မဖမ်းရသေးသော Card ကို 15 မိနစ်အကြာတွင် အလိုအလျောက်ရှင်းပြီး
+                # Group Drop စနစ် အမြဲမပိတ်နေစေရန် ပြုလုပ်သည်။
+                if active_at and (_utcnow() - active_at).total_seconds() < 900:
+                    return
+                chats_col.update_one(
+                    {"_id": chat_doc["_id"]},
+                    {"$set": {"active_card": None, "spawned_at": None, "message_count": 0}},
+                )
+                chat_doc["active_card"] = None
+                chat_doc["spawned_at"] = None
+                chat_doc["message_count"] = 0
             threshold = max(1, int(chat_doc.get("spawn_threshold", DEFAULT_SPAWN_THRESHOLD) or DEFAULT_SPAWN_THRESHOLD))
             count = int(chat_doc.get("message_count", 0) or 0) + 1
             if count < threshold:
@@ -112,9 +123,24 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                 from modules.spawn_settings import choose_weighted_card
                 spawned_card = choose_weighted_card(all_cards)
             except Exception:
-                spawned_card = random.choice(all_cards)
+                import logging
+                logging.getLogger(__name__).exception("Weighted card selection failed")
+                chats_col.update_one(
+                    {"_id": chat_doc["_id"]},
+                    {"$set": {"message_count": 0}},
+                )
+                return
             if not spawned_card:
-                spawned_card = random.choice(all_cards)
+                import logging
+                logging.getLogger(__name__).error(
+                    "No card matches enabled drop rates in chat %s; check card rarity labels and /droprates",
+                    chat_id,
+                )
+                chats_col.update_one(
+                    {"_id": chat_doc["_id"]},
+                    {"$set": {"message_count": 0}},
+                )
+                return
             spawn_time = _utcnow().isoformat()
             chats_col.update_one(
                 {"_id": chat_doc["_id"]},
@@ -155,6 +181,16 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Could not announce spawned card in %s", chat_id)
+        # Telegram သို့ ပုံ/စာပို့မရပါက active_card ကို ရှင်းပေးပြီး
+        # နောက်တစ်ကြိမ် Drop ကို ဆက်လက်လုပ်ဆောင်နိုင်စေသည်။
+        try:
+            chats_col.update_one(
+                {"chat_id": chat_id},
+                {"$set": {"active_card": None, "spawned_at": None, "message_count": 0}},
+            )
+            SPAWNED_CARDS.pop(chat_id, None)
+        except Exception:
+            logging.getLogger(__name__).exception("Could not clear failed drop state for %s", chat_id)
 
 
 async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
