@@ -184,8 +184,10 @@ async def force_join_middleware(update: Update, context: ContextTypes.DEFAULT_TY
         return
 
     message_text = (update.effective_message.text or "").strip()
-    command = message_text.split(maxsplit=1)[0].split("@", 1)[0].lower() if message_text else ""
-    if command in ("/droprates", "/setdrop"):
+
+    # Force Join applies to slash commands only.
+    # Ordinary group messages must pass through without a membership prompt.
+    if not message_text.startswith("/"):
         return
 
     if update.effective_user.id in ADMIN_IDS:
