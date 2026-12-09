@@ -33,6 +33,15 @@ def get_drop_rates() -> dict:
     return {rarity: max(0.0, float(saved.get(rarity, DEFAULT_RATES.get(rarity, 0.0))))
             for rarity in RARITIES}
 
+def _rarity_key(value):
+    raw = " ".join(str(value or "Common").casefold().split()).strip()
+    for rarity in sorted(RARITIES, key=len, reverse=True):
+        key = rarity.casefold()
+        if raw == key or raw.endswith(" " + key):
+            return rarity
+    return str(value or "Common")
+
+
 def choose_weighted_card(cards: list):
     """Pick a rarity using configured weights, then pick a card of that rarity."""
     if not cards:
@@ -40,7 +49,7 @@ def choose_weighted_card(cards: list):
     rates = get_drop_rates()
     groups = {}
     for card in cards:
-        rarity = str(card.get("rarity", "Common"))
+        rarity = _rarity_key(card.get("rarity", "Common"))
         groups.setdefault(rarity, []).append(card)
     available = [(rarity, rates.get(rarity, 0.0)) for rarity in groups if rates.get(rarity, 0.0) > 0]
     if not available:
