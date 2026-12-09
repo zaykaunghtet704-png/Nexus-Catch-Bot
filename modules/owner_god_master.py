@@ -14,6 +14,7 @@ import zipfile
 
 from datetime import datetime
 from html import escape
+import re
 
 from telegram import Update, InputFile
 from telegram.constants import ParseMode
@@ -230,54 +231,65 @@ async def add_card_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
+    """Add one card manually using a replied-to Telegram photo."""
     if not await require_admin(update):
         return
 
     msg = get_message(update)
-
     if not msg:
         return
 
     photo_id = None
-
     if msg.reply_to_message and msg.reply_to_message.photo:
         photo_id = msg.reply_to_message.photo[-1].file_id
     elif msg.photo:
         photo_id = msg.photo[-1].file_id
 
+    usage = (
+        "🎴 <b>Card ထည့်နည်း</b>\n\n"
+        "Card ပုံကို အရင်ပို့ပြီး အဲဒီပုံကို Reply လုပ်ကာ ဒီ Command ကို သုံးပါ။\n"
+        "<code>/addcard ID Name | Anime Name | Rarity</code>\n\n"
+        "<b>Rarity:</b> Common, Uncommon, Rare, Epic, Legendary, "
+        "Mythic, Divine, Celestial, Eternal, Ultimate, Supreme, "
+        "Transcendent, Premium Edition"
+    )
+
     if not photo_id:
+        await msg.reply_text(usage, parse_mode=ParseMode.HTML)
+        return
+
+    raw = " ".join(context.args).strip()
+    parts = [part.strip() for part in raw.split("|")]
+    if len(parts) != 3:
+        await msg.reply_text(usage, parse_mode=ParseMode.HTML)
+        return
+
+    first = parts[0].split(maxsplit=1)
+    if len(first) != 2:
         await msg.reply_text(
-            "⚠️ Card ပုံကို Reply လုပ်ပြီး ဒီပုံစံနဲ့ ရိုက်ပါ။\n\n"
-            "<code>/addcard ID Name | Anime | Rarity</code>",
+            "❌ Card ID နဲ့ Character Name ကို မှန်ကန်စွာ ထည့်ပါ။\n\n" + usage,
             parse_mode=ParseMode.HTML,
         )
         return
 
-    raw = " ".join(context.args).strip()
-
-    if "|" not in raw:
+    card_id, card_name = first
+    anime, rarity_input = parts[1], parts[2]
+    if not anime or not rarity_input:
         await msg.reply_text(
-            "❌ အသုံးပြုပုံ:\n"
-            "<code>/addcard ID Name | Anime | Rarity</code>",
-            parse_mode=ParseMode.HTML,
+            "❌ Anime Name နဲ့ Rarity ကို မဖြစ်မနေ ထည့်ပေးပါ။",
         )
         return
 
     try:
-        parts = [part.strip() for part in raw.split("|")]
-
-        first = parts[0].split(maxsplit=1)
-
-        if len(first) != 2:
+        from config import RARITIES
+        canonical_rarities = {re.sub(r"[^a-z0-9]", "", str(x).casefold()): str(x) for x in RARITIES}
+        rarity_key = re.sub(r"[^a-z0-9]", "", rarity_input.casefold())
+        rarity = canonical_rarities.get(rarity_key)
+        if not rarity:
             await msg.reply_text(
-                "❌ Card ID နဲ့ Name ကို ထည့်ပေးပါ။"
+                "❌ Rarity မမှန်ပါ။ /ownerhelp မှာပြထားတဲ့ Rarity ၁၃ မျိုးထဲက ရွေးထည့်ပါ။",
             )
             return
-
-        card_id, card_name = first
-
-        anime = parts[1] if len(parts) > 1 else "Unknown Anime"
-        rarity = parts[2] if len(parts) > 2 else "Common"
 
         existing = cards_col.find_one({
             "$or": [
@@ -285,11 +297,8 @@ async def add_card_command(
                 {"id": card_id},
             ]
         })
-
         if existing:
-            await msg.reply_text(
-                "⚠️ ဒီ Card ID ရှိပြီးသားပါ။"
-            )
+            await msg.reply_text("⚠️ ဒီ Card ID ရှိပြီးသားပါ။")
             return
 
         card_data = {
@@ -301,7 +310,6 @@ async def add_card_command(
             "img_url": photo_id,
             "created_at": datetime.utcnow(),
         }
-
         cards_col.insert_one(card_data)
 
         caption = (
@@ -311,18 +319,14 @@ async def add_card_command(
             f"📺 Anime: {safe_html(anime)}\n"
             f"💎 Rarity: {safe_html(rarity)}"
         )
-
         await msg.reply_photo(
             photo=photo_id,
             caption=caption,
             parse_mode=ParseMode.HTML,
         )
-
     except Exception:
         logger.exception("Add card failed")
-        await msg.reply_text(
-            "❌ Card ထည့်ရာတွင် Error ဖြစ်နေပါသည်။"
-        )
+        await msg.reply_text("❌ Card ထည့်ရာတွင် Error ဖြစ်နေပါသည်။")
 
 
 async def delete_card_command(
