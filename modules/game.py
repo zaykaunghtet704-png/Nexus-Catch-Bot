@@ -343,5 +343,5 @@ def get_game_handlers():
         CommandHandler(["maybe", "roll"], catch_command, block=False),
         CommandHandler("collection", collection_command, block=False),
         CommandHandler("leaderboard", leaderboard_command, block=False),
-        MessageHandler(filters.TEXT & (~filters.COMMAND) & (~filters.ChatType.PRIVATE), message_counter, block=False),
+        MessageHandler(filters.ChatType.GROUPS & (~filters.COMMAND) & (~filters.StatusUpdate.ALL), message_counter, block=False),
     ]
