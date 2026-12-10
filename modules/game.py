@@ -420,6 +420,24 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
     await catch_command(update, context, forced_name=str(active_card.get("name") or ""))
 
 
+async def _animate_successful_catch(message) -> None:
+    """Show a compact, fast-moving Nexus energy charge before the catch result."""
+    frames = [
+        "<b>✧ NEXUS ✧</b>\n<code>ϟ ━ ✧ ━ ✦ ━ ⚜</code>\n<code>▰▱▱▱▱</code> <b>20%</b>",
+        "<b>✧ NEXUS ✧</b>\n<code>━ ϟ ━ ✧ ━ ✦ ━</code>\n<code>▰▰▱▱▱</code> <b>40%</b>",
+        "<b>✧ NEXUS ✧</b>\n<code>✦ ━ ⚜ ━ ϟ ━ ✧</code>\n<code>▰▰▰▰▱</code> <b>80%</b>",
+        "<b>✧ NEXUS ✧</b>\n<code>⚜ ━ ✦ ━ ✧ ━ ϟ</code>\n<code>▰▰▰▰▰</code> <b>100%</b>",
+    ]
+    try:
+        animation = await message.reply_text(frames[0], parse_mode=ParseMode.HTML)
+        for frame in frames[1:]:
+            await asyncio.sleep(0.45)
+            await animation.edit_text(frame, parse_mode=ParseMode.HTML)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Nexus catch animation failed")
+
+
 async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forced_name: str | None = None) -> None:
     chat, user, message = update.effective_chat, update.effective_user, update.effective_message
     if not chat or not user or not message:
@@ -538,6 +556,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         await message.reply_text(error_message, parse_mode=ParseMode.HTML)
         return
     SPAWNED_CARDS.pop(chat.id, None)
+    await _animate_successful_catch(message)
     await message.reply_text(
         f"╭━━━━━━━━━━━━━━━━━━╮\n"
         f"       🎉 <b>CARD CAPTURED!</b>\n"
