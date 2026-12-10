@@ -207,7 +207,8 @@ async def owner_help_command(
         "<code>/lockdown</code>\n\n"
 
         "📦 <b>MAINTENANCE & GIFTS</b>\n"
-        "<code>/createpromo [code] [coins] [gems] [max_uses]</code> (Coins/Gems only)\n"\n        "<code>/dropcard [card_id] [group_id]</code> (သီးခြား Group Card Drop)\n"
+        "<code>/createpromo [code] [coins] [gems] [max_uses]</code> (Coins/Gems only)\n"
+        "<code>/dropcard [card_id] [group_id]</code> (သီးခြား Group Card Drop)\n"
         "<code>/cleanghost</code>\n"
         "<code>/dbstats</code>\n"
         "<code>/zipbackup</code>\n\n"
