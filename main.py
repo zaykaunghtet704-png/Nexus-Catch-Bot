@@ -315,7 +315,7 @@ def main() -> None:
         from modules.game import card_name_command
         app.add_handler(
             MessageHandler(
-                filters.ChatType.GROUPS & filters.Regex(r"(?i)^\\.w(?:@\\w+)?(?:\\s|$)"),
+                filters.ChatType.GROUPS & filters.Regex(r"(?i)^\.w(?:@\w+)?(?:\s|$)"),
                 card_name_command,
                 block=False,
             ),
