@@ -1,5 +1,6 @@
 """Nexus Catch group card spawning and verified catching."""
 import random
+import re
 import asyncio
 import io
 
@@ -562,6 +563,16 @@ async def leaderboard_command(update: Update, context: ContextTypes.DEFAULT_TYPE
         rows = []
     body = "\n".join(f"{i}. <code>{r['_id']}</code> — {r['count']} Cards" for i, r in enumerate(rows, 1))
     await update.effective_message.reply_text("🏆 <b>TOP 10 CARD COLLECTORS</b>\n" + (body or "မရှိသေးပါ။"), parse_mode=ParseMode.HTML)
+
+async def dot_w_alias(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    if not message or not message.text:
+        return
+    # Strip invisible formatting characters/spaces some Telegram clients may add.
+    command_text = message.text.replace("\u200b", "").replace("\ufeff", "").strip()
+    if re.fullmatch(r"(?i)\.w(?:@\w+)?", command_text):
+        await card_name_command(update, context)
+
 
 def get_game_handlers():
     return [
