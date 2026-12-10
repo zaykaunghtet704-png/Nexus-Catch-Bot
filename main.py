@@ -312,11 +312,11 @@ def main() -> None:
     # .w / .W plain-text alias: dedicated group prevents other
     # generic message handlers from consuming the update first.
     try:
-        from modules.game import card_name_command
+        from modules.game import dot_w_alias
         app.add_handler(
             MessageHandler(
-                filters.ChatType.GROUPS & filters.Regex(r"(?i)^\.(?:w)(?:@\w+)?(?:\s|$)"),
-                card_name_command,
+                filters.ChatType.GROUPS & filters.TEXT & ~filters.COMMAND,
+                dot_w_alias,
                 block=False,
             ),
             group=11,
