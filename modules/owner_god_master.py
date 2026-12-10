@@ -231,7 +231,7 @@ async def add_card_command(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
 ):
-    """Add one card manually using a replied-to Telegram photo."""
+    """Add a card from a replied-to Telegram photo and publish it to the card channel."""
     if not await require_admin(update):
         return
 
@@ -239,16 +239,24 @@ async def add_card_command(
     if not msg:
         return
 
+    source_message = msg.reply_to_message
     photo_id = None
-    if msg.reply_to_message and msg.reply_to_message.photo:
-        photo_id = msg.reply_to_message.photo[-1].file_id
+    if source_message and source_message.photo:
+        photo_id = source_message.photo[-1].file_id
+    elif source_message and source_message.document and (
+        source_message.document.mime_type or ""
+    ).startswith("image/"):
+        photo_id = source_message.document.file_id
     elif msg.photo:
         photo_id = msg.photo[-1].file_id
 
     usage = (
         "🎴 <b>Card ထည့်နည်း</b>\n\n"
-        "Card ပုံကို အရင်ပို့ပြီး အဲဒီပုံကို Reply လုပ်ကာ ဒီ Command ကို သုံးပါ။\n"
+        "၁။ Card ပုံကို အရင်ပို့ပါ။\n"
+        "၂။ အဲဒီပုံကို Reply လုပ်ပြီး /addcard ရိုက်ပါ။\n\n"
         "<code>/addcard ID Name | Anime Name | Rarity</code>\n\n"
+        "<b>ဥပမာ:</b>\n"
+        "<code>/addcard N001 Naruto Uzumaki | Naruto | Common</code>\n\n"
         "<b>Rarity:</b> Common, Uncommon, Rare, Epic, Legendary, "
         "Mythic, Divine, Celestial, Eternal, Ultimate, Supreme, "
         "Transcendent, Premium Edition"
@@ -274,21 +282,29 @@ async def add_card_command(
 
     card_id, card_name = first
     anime, rarity_input = parts[1], parts[2]
-    if not anime or not rarity_input:
+    if not card_id or not card_name or not anime or not rarity_input:
         await msg.reply_text(
-            "❌ Anime Name နဲ့ Rarity ကို မဖြစ်မနေ ထည့်ပေးပါ။",
+            "❌ ID, Name, Anime နဲ့ Rarity အားလုံး ဖြည့်ပေးပါ။",
         )
         return
 
     try:
-        from config import RARITIES
-        canonical_rarities = {re.sub(r"[^a-z0-9]", "", str(x).casefold()): str(x) for x in RARITIES}
+        from config import RARITIES, CHARA_CHANNEL_ID
+        canonical_rarities = {
+            re.sub(r"[^a-z0-9]", "", str(x).casefold()): str(x)
+            for x in RARITIES
+        }
         rarity_key = re.sub(r"[^a-z0-9]", "", rarity_input.casefold())
         rarity = canonical_rarities.get(rarity_key)
         if not rarity:
             await msg.reply_text(
                 "❌ Rarity မမှန်ပါ။ /ownerhelp မှာပြထားတဲ့ Rarity ၁၃ မျိုးထဲက ရွေးထည့်ပါ။",
             )
+            return
+
+        channel_id = int(CHARA_CHANNEL_ID)
+        if not channel_id:
+            await msg.reply_text("❌ Character Channel ID မသတ်မှတ်ရသေးပါ။")
             return
 
         existing = cards_col.find_one({
@@ -298,8 +314,25 @@ async def add_card_command(
             ]
         })
         if existing:
-            await msg.reply_text("⚠️ ဒီ Card ID ရှိပြီးသားပါ။")
+            await msg.reply_text("⚠️ ဒီ Card ID ရှိပြီးသားပါ။ မတူညီတဲ့ ID အသစ်သုံးပါ။")
             return
+
+        caption = (
+            "🎴 <b>NEXUS CARD DATABASE</b>\n"
+            "━━━━━━━━━━━━━━━━━━\n"
+            f"🆔 <b>ID:</b> <code>{safe_html(card_id)}</code>\n"
+            f"🍀 <b>Name:</b> {safe_html(card_name)}\n"
+            f"📺 <b>Anime:</b> {safe_html(anime)}\n"
+            f"💎 <b>Rarity:</b> {safe_html(rarity)}"
+        )
+
+        # Publish first; if database insert fails, remove the channel post.
+        channel_message = await context.bot.send_photo(
+            chat_id=channel_id,
+            photo=photo_id,
+            caption=caption,
+            parse_mode=ParseMode.HTML,
+        )
 
         card_data = {
             "card_id": card_id,
@@ -308,25 +341,48 @@ async def add_card_command(
             "anime": anime,
             "rarity": rarity,
             "img_url": photo_id,
+            "image_url": photo_id,
+            "telegram_file_id": (
+                channel_message.photo[-1].file_id
+                if channel_message.photo else photo_id
+            ),
+            "telegram_file_unique_id": (
+                channel_message.photo[-1].file_unique_id
+                if channel_message.photo else ""
+            ),
+            "channel_message_id": channel_message.message_id,
+            "message_id": channel_message.message_id,
             "created_at": datetime.utcnow(),
         }
-        cards_col.insert_one(card_data)
 
-        caption = (
-            "🎉 <b>Card Added Successfully!</b>\n\n"
+        try:
+            cards_col.insert_one(card_data)
+        except Exception:
+            try:
+                await context.bot.delete_message(
+                    chat_id=channel_id,
+                    message_id=channel_message.message_id,
+                )
+            except Exception:
+                logger.exception("Could not remove channel post after database insert failure")
+            raise
+
+        await msg.reply_text(
+            "✅ <b>Card Added Successfully!</b>\n\n"
             f"🆔 ID: <code>{safe_html(card_id)}</code>\n"
             f"🎴 Name: <b>{safe_html(card_name)}</b>\n"
             f"📺 Anime: {safe_html(anime)}\n"
-            f"💎 Rarity: {safe_html(rarity)}"
-        )
-        await msg.reply_photo(
-            photo=photo_id,
-            caption=caption,
+            f"💎 Rarity: {safe_html(rarity)}\n\n"
+            "📢 Character Channel ပေါ်သို့လည်း တင်ပြီးပါပြီ။",
             parse_mode=ParseMode.HTML,
         )
     except Exception:
-        logger.exception("Add card failed")
-        await msg.reply_text("❌ Card ထည့်ရာတွင် Error ဖြစ်နေပါသည်။")
+        logger.exception("Add card / channel publish failed")
+        await msg.reply_text(
+            "❌ Card ထည့်ရာတွင် Error ဖြစ်နေပါသည်။\n"
+            "Channel permission, Channel ID နဲ့ Database connection ကို စစ်ဆေးရန်လိုပါသည်။ "
+            "Server log ထဲမှာ Error အသေးစိတ် မှတ်တမ်းတင်ထားပါသည်။"
+        )
 
 
 async def delete_card_command(
