@@ -34,7 +34,7 @@ HELP_CATEGORIES = {
     },
     "admin": {
         "title": "🛡️ Admin နှင့် Owner",
-        "commands": ["adminhelp", "ownerhelp", "addjoin", "setdrop", "droprates"],
+        "commands": ["adminhelp", "ownerhelp", "addjoin", "setdrop", "droprates", "createpromo", "dropcard"],
     },
 }
 
@@ -91,6 +91,8 @@ HELP_DETAILS = {
     "addjoin": ("Must-Join Channel/Group ထည့်ရန်။", "/addjoin CHANNEL_OR_GROUP", "Owner သာ Force Join စာရင်းထဲ ထည့်နိုင်သည်။"),
     "setdrop": ("Rarity အလိုက် Drop Rate ပြင်ရန်။", "/setdrop Legendary 5", "Bot Owner သာ အသုံးပြုနိုင်သည်။ Percent ကို 0 မှ 100 အတွင်း သတ်မှတ်ပါ။"),
     "droprates": ("လက်ရှိ Card Drop Rate များကို ကြည့်ရန်။", "/droprates", "Rarity တစ်ခုချင်းစီ၏ သတ်မှတ်ထားသော Rate နှင့် Effective Rate ကို ပြပေးသည်။"),
+    "createpromo": ("Coins/Gems သာပေးမည့် Promo Code ဖန်တီးရန်။", "/createpromo CODE COINS GEMS MAX_USERS", "Owner သာဖန်တီးနိုင်သည်။ Card ဆုမပါဝင်ပါ။"),
+    "dropcard": ("ရွေးချယ်ထားသော Card ကို သတ်မှတ် Group ထဲ ချပေးရန်။", "/dropcard CARD_ID GROUP_ID", "Promo Code နှင့် သီးခြားစနစ်ဖြစ်သည်။ Group Member များက /maybe ဖြင့် ဖမ်းနိုင်သည်။"),
 }
 
 def _home_keyboard():
