@@ -192,6 +192,8 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             {"$set": {
                 "chat_id": chat_id, "message_id": sent_message.message_id,
                 "card_id": str(spawned_card.get("card_id") or spawned_card.get("id") or ""),
+                "telegram_file_id": (sent_message.photo[-1].file_id if sent_message.photo else ""),
+                "telegram_file_unique_id": (sent_message.photo[-1].file_unique_id if sent_message.photo else ""),
                 "card": spawned_card,
             }},
             upsert=True,
@@ -224,15 +226,50 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if not replied:
         await message.reply_text("❌ Nexus Bot က Drop လုပ်ထားတဲ့ Card ပုံကို Reply လုပ်ပြီး /w ရိုက်ပါ။")
         return
+    # ပထမဦးစွာ Drop message မှ သိမ်းထားသော Card ကိုရှာပါ။
     try:
         drop = card_drops_col.find_one({"chat_id": chat.id, "message_id": replied.message_id})
     except Exception:
         drop = None
-    if not drop:
-        await message.reply_text("❌ ဒီပုံက Nexus Bot ရဲ့ သိမ်းထားတဲ့ Card Drop ပုံ မဟုတ်ပါ။ Nexus Bot က Drop လုပ်ထားတဲ့ပုံကို Reply လုပ်ပါ။")
+
+    card = (drop or {}).get("card") or {}
+    # Drop history မရှိသေးသော အဟောင်းပုံများအတွက် Telegram photo file ID /
+    # file_unique_id ကို Card database ထဲက မှတ်တမ်းများနှင့် တိုက်စစ်ပါ။
+    if not card:
+        photo = replied.photo[-1] if replied.photo else None
+        if not photo and replied.document and str(replied.document.mime_type or "").startswith("image/"):
+            photo = replied.document
+        if photo:
+            photo_file_id = str(getattr(photo, "file_id", "") or "")
+            photo_unique_id = str(getattr(photo, "file_unique_id", "") or "")
+            try:
+                for saved_card in cards_col.find():
+                    saved_ids = {
+                        str(saved_card.get("telegram_file_id") or ""),
+                        str(saved_card.get("file_id") or ""),
+                        str(saved_card.get("img_url") or ""),
+                        str(saved_card.get("image") or ""),
+                    }
+                    saved_unique_ids = {
+                        str(saved_card.get("telegram_file_unique_id") or ""),
+                        str(saved_card.get("file_unique_id") or ""),
+                    }
+                    if (photo_file_id and photo_file_id in saved_ids) or (
+                        photo_unique_id and photo_unique_id in saved_unique_ids
+                    ):
+                        card = saved_card
+                        break
+            except Exception:
+                import logging
+                logging.getLogger(__name__).exception("Could not match replied photo against card database")
+
+    if not card:
+        await message.reply_text(
+            "❌ ဒီပုံကို Card Database နဲ့ မတိုက်စစ်နိုင်သေးပါ။ "
+            "အသစ်တင်ထားတဲ့ Card ပုံ သို့မဟုတ် Nexus Bot က Drop လုပ်ထားတဲ့ပုံကို Reply လုပ်ပါ။"
+        )
         return
 
-    card = drop.get("card") or {}
     name = str(card.get("name") or "").strip()
     card_id = str(drop.get("card_id") or card.get("card_id") or card.get("id") or "").strip()
     if not name:
