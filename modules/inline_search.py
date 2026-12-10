@@ -21,28 +21,52 @@ async def search_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Inline Mode Search Logic"""
-    query = update.inline_query.query.strip()
-    
-    if query:
+    """Global character search and private user's own collection browser."""
+    inline = update.inline_query
+    query = inline.query.strip()
+    is_collection = query.lower() == "collection" or query.lower().startswith("collection ")
+
+    if is_collection:
+        # Always use the Telegram sender's ID; never trust a user ID from query text.
+        owner_id = inline.from_user.id
+        search_term = query[len("collection"):].strip()
+        owned_cards = list(inventory_col.find({"user_id": owner_id}).limit(100))
+        if search_term:
+            owned_cards = [
+                card for card in owned_cards
+                if search_term.casefold() in str(card.get("name", "")).casefold()
+                or search_term.casefold() in str(card.get("anime", "")).casefold()
+            ]
+        cards = owned_cards
+    elif query:
         cards = list(cards_col.find({"name": {"$regex": query, "$options": "i"}}).limit(50))
     else:
         cards = list(cards_col.find().limit(50))
 
     results = []
-    for card in cards:
-        cid = str(card.get("card_id") or card.get("id") or card.get("_id"))
-        name = escape(card.get("name", "Unknown"))
-        anime = escape(card.get("anime", "Unknown"))
+    for index, card in enumerate(cards):
+        cid = str(card.get("card_id") or card.get("id") or card.get("_id") or "unknown")
+        name = escape(str(card.get("name", "Unknown")))
+        anime = escape(str(card.get("anime", "Unknown")))
         rarity = escape(str(card.get("rarity", "Common")))
         img_url = card.get("img_url") or card.get("image") or "https://via.placeholder.com/300"
 
-        caption = (
-            f"<b>OwO! Check out this character!</b>\n\n"
-            f"<b>{anime}</b>\n"
-            f"<b>{cid}: {name}</b>\n"
-            f"(✨ <b>RARITY: {rarity}</b>)"
-        )
+        if is_collection:
+            caption = (
+                f"<b>🎴 YOUR CARD COLLECTION</b>\n\n"
+                f"<b>{anime}</b>\n"
+                f"<b>{cid}: {name}</b>\n"
+                f"(✨ <b>RARITY: {rarity}</b>)"
+            )
+            result_id = f"owned_{index}_{cid}"[:64]
+        else:
+            caption = (
+                f"<b>OwO! Check out this character!</b>\n\n"
+                f"<b>{anime}</b>\n"
+                f"<b>{cid}: {name}</b>\n"
+                f"(✨ <b>RARITY: {rarity}</b>)"
+            )
+            result_id = f"search_{index}_{cid}"[:64]
 
         keyboard = InlineKeyboardMarkup([
             [
@@ -53,7 +77,7 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
 
         results.append(
             InlineQueryResultPhoto(
-                id=cid,
+                id=result_id,
                 photo_url=img_url,
                 thumbnail_url=img_url,
                 caption=caption,
@@ -62,7 +86,7 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
             )
         )
 
-    await update.inline_query.answer(results, cache_time=1)
+    await inline.answer(results, cache_time=1, is_personal=is_collection)
 
 
 async def search_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
