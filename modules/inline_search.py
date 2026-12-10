@@ -30,7 +30,7 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         # Always use the Telegram sender's ID; never trust a user ID from query text.
         owner_id = inline.from_user.id
         search_term = query[len("collection"):].strip()
-        owned_cards = list(inventory_col.find({"user_id": owner_id}).limit(100))
+        owned_cards = list(inventory_col.find({"user_id": owner_id}).limit(50))
         if search_term:
             owned_cards = [
                 card for card in owned_cards
