@@ -230,6 +230,8 @@ async def post_init(application: Application) -> None:
         BotCommand("setdrop", "ကတ်ကျနှုန်း ရာခိုင်နှုန်းပြင်ရန်"),
         BotCommand("droprates", "ကတ်ကျနှုန်းများကြည့်ရန်"),
         BotCommand("ownerhelp", "Owner အကူအညီ Menu"),
+        BotCommand("createpromo", "Coins/Gems Promo Code ဖန်တီးရန်"),
+        BotCommand("dropcard", "သတ်မှတ် Group ထဲ Card ချပေးရန်"),
         BotCommand("adminhelp", "Admin အကူအညီ Menu"),
     ]
 
