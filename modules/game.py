@@ -371,6 +371,7 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         )
         return
 
+    drop = drop or {}
     name = str(card.get("name") or "").strip()
     card_id = str(drop.get("card_id") or card.get("card_id") or card.get("id") or "").strip()
     if not name:
