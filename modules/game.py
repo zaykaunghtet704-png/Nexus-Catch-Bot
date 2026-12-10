@@ -421,22 +421,20 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 async def _animate_successful_catch(message) -> None:
-    """Show a tiny colored energy-flow animation, then remove it before the result."""
+    """Show a very short compact energy-flow animation, then remove it."""
     frames = [
-        "🟣 <code>ϟ ━ ✧ ━ ✦ ━ ⚜</code> 🩵\n<code>▰▱▱▱▱</code> <b>20%</b>",
-        "🩵 <code>━ ϟ ━ ✧ ━ ✦ ━</code> 🩷\n<code>▰▰▱▱▱</code> <b>40%</b>",
-        "🩷 <code>✦ ━ ⚜ ━ ϟ ━</code> 🟣\n<code>▰▰▰▱▱</code> <b>60%</b>",
-        "🟣 <code>⚜ ━ ✦ ━ ✧ ━</code> 🩵\n<code>▰▰▰▰▱</code> <b>80%</b>",
-        "🩵 <code>✧ ━ ϟ ━ ⚜ ━</code> 🩷\n<code>▰▰▰▰▰</code> <b>100%</b>",
-        "🩷 <code>ϟ ━ ✦ ━ ✧ ━ ⚜</code> 🟣\n<b>✦ RELEASE ✦</b>",
+        "🟣 <code>ϟ ━ ✧ ━ ✦ ━ ⚜</code> 🩵",
+        "🩵 <code>━ ϟ ━ ✧ ━ ✦ ━</code> 🩷",
+        "🩷 <code>✦ ━ ⚜ ━ ϟ ━</code> 🟣",
+        "🟣 <code>⚜ ━ ✦ ━ ✧ ━ ϟ</code> 🩵",
     ]
     animation = None
     try:
         animation = await message.reply_text(frames[0], parse_mode=ParseMode.HTML)
         for frame in frames[1:]:
-            await asyncio.sleep(0.30)
+            await asyncio.sleep(0.12)
             await animation.edit_text(frame, parse_mode=ParseMode.HTML)
-        await asyncio.sleep(0.35)
+        await asyncio.sleep(0.10)
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Nexus catch animation playback failed")
