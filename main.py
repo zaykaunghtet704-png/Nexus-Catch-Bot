@@ -309,6 +309,21 @@ def main() -> None:
         else:
             app.add_handler(handler)
 
+    # .w / .W plain-text alias: dedicated group prevents other
+    # generic message handlers from consuming the update first.
+    try:
+        from modules.game import card_name_command
+        app.add_handler(
+            MessageHandler(
+                filters.ChatType.GROUPS & filters.Regex(r"(?i)^\\.w(?:@\\w+)?(?:\\s|$)"),
+                card_name_command,
+                block=False,
+            ),
+            group=11,
+        )
+    except ImportError:
+        logger.exception("Could not register .w alias handler")
+
     # --------------------------------------
     # HAREM
     # --------------------------------------
