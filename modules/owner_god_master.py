@@ -1777,7 +1777,6 @@ def get_master_owner_handlers():
         CommandHandler("lockdown", emergency_lockdown),
 
         # Maintenance & Gifts
-        CommandHandler("gencode", generate_gift_code),
         CommandHandler("createpromo", create_promo_command),
         CommandHandler("dropcard", drop_card_to_group_command),
         CommandHandler("cleanghost", clean_ghost_data),
