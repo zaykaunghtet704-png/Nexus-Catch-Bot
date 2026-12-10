@@ -324,6 +324,7 @@ async def send_harem_page(chat_id: int, user_id: int, user_name: str, page: int,
         buttons.append(nav_row)
 
     buttons.append([InlineKeyboardButton(f"⛩️ CHARACTERS ({total_cards_count})", callback_data="harem_count_info")])
+    buttons.append([InlineKeyboardButton("🎴 VIEW MY CARDS", switch_inline_query_current_chat="collection")])
 
     keyboard = InlineKeyboardMarkup(buttons)
 
