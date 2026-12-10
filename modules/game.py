@@ -328,21 +328,37 @@ async def set_portal_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not replied:
         await message.reply_text("အသုံးပြုပုံ: Magic Portal ပုံကို Bot ထံပို့ပါ။ ထို့နောက် ပုံကို Reply လုပ်ပြီး /setportal ရိုက်ပါ။")
         return
+    animation = replied.animation
+    gif_document = (
+        replied.document
+        if replied.document and str(replied.document.mime_type or "").lower() == "image/gif"
+        else None
+    )
     photo = replied.photo[-1] if replied.photo else None
-    if photo:
-        file_id = photo.file_id
-    elif replied.document and str(replied.document.mime_type or "").startswith("image/"):
-        file_id = replied.document.file_id
-    else:
-        await message.reply_text("❌ Reply လုပ်ထားတဲ့ Message မှာ ပုံမတွေ့ပါ။ Photo အဖြစ် ပြန်ပို့ပေးပါ။")
-        return
     try:
-        db["bot_settings"].update_one(
-            {"key": "magic_portal_image"},
-            {"$set": {"key": "magic_portal_image", "file_id": file_id}},
-            upsert=True,
-        )
-        await message.reply_text("✅ Magic Portal ပုံ သိမ်းပြီးပါပြီ။ /maybe နဲ့ Card ဖမ်းတဲ့အခါ အရင်ပြသပေးပါမယ်။")
+        if animation or gif_document:
+            animation_file_id = (animation or gif_document).file_id
+            db["bot_settings"].update_one(
+                {"key": "magic_portal_image"},
+                {"$set": {
+                    "key": "magic_portal_image",
+                    "animation_file_id": animation_file_id,
+                }, "$unset": {"file_id": ""}},
+                upsert=True,
+            )
+            await message.reply_text("✅ Magic Portal GIF အရှင်ကို သိမ်းပြီးပါပြီ။ /maybe နဲ့ဖမ်းတဲ့အခါ Animation အဖြစ်ပြပါမယ်။")
+        elif photo or (replied.document and str(replied.document.mime_type or "").startswith("image/")):
+            file_id = photo.file_id if photo else replied.document.file_id
+            db["bot_settings"].update_one(
+                {"key": "magic_portal_image"},
+                {"$set": {"key": "magic_portal_image", "file_id": file_id},
+                 "$unset": {"animation_file_id": ""}},
+                upsert=True,
+            )
+            await message.reply_text("✅ ပုံသိမ်းပြီးပါပြီ။ အရှင် Animation လိုပါက GIF ဖိုင်ကို Reply လုပ်ပြီး /setportal ပို့ပါ။")
+        else:
+            await message.reply_text("❌ GIF ဖိုင် သို့မဟုတ် ပုံကို Reply လုပ်ပြီး /setportal ရိုက်ပါ။")
+            return
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Could not save Magic Portal image")
@@ -605,10 +621,18 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
     SPAWNED_CARDS.pop(chat.id, None)
     try:
         portal_setting = db["bot_settings"].find_one({"key": "magic_portal_image"}) or {}
+        animation_file_id = portal_setting.get("animation_file_id")
         portal_file_id = portal_setting.get("file_id")
-        if portal_file_id:
-            # Telegram Document file_id ကို Photo အဖြစ် တိုက်ရိုက်မပို့နိုင်သောကြောင့်
-            # အရင် Download လုပ်ပြီး JPEG Photo အဖြစ် ပြောင်းပို့သည်။
+        if animation_file_id:
+            portal_message = await message.reply_animation(
+                animation=animation_file_id,
+                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
+                parse_mode=ParseMode.HTML,
+            )
+            await asyncio.sleep(1.5)
+            await portal_message.delete()
+        elif portal_file_id:
+            # Still image fallback for older saved portal images.
             portal_telegram_file = await context.bot.get_file(portal_file_id)
             portal_bytes = bytes(await portal_telegram_file.download_as_bytearray())
             with Image.open(io.BytesIO(portal_bytes)) as source_image:
