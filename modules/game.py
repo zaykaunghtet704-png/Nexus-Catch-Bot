@@ -311,6 +311,44 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             logging.getLogger(__name__).exception("Could not clear failed drop state for %s", chat_id)
 
 
+async def set_portal_image(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Save the owner's replied Magic Portal image for the /maybe reveal."""
+    message = update.effective_message
+    chat = update.effective_chat
+    user = update.effective_user
+    if not message or not chat or not user:
+        return
+    if user.id != OWNER_ID:
+        await message.reply_text("❌ Owner သာ Magic Portal ပုံ သတ်မှတ်နိုင်ပါသည်။")
+        return
+    if chat.type != "private":
+        await message.reply_text("❌ Nexus Bot Private Chat ထဲမှာ ပုံကို Reply လုပ်ပြီး /setportal ရိုက်ပါ။")
+        return
+    replied = message.reply_to_message
+    if not replied:
+        await message.reply_text("အသုံးပြုပုံ: Magic Portal ပုံကို Bot ထံပို့ပါ။ ထို့နောက် ပုံကို Reply လုပ်ပြီး /setportal ရိုက်ပါ။")
+        return
+    photo = replied.photo[-1] if replied.photo else None
+    if photo:
+        file_id = photo.file_id
+    elif replied.document and str(replied.document.mime_type or "").startswith("image/"):
+        file_id = replied.document.file_id
+    else:
+        await message.reply_text("❌ Reply လုပ်ထားတဲ့ Message မှာ ပုံမတွေ့ပါ။ Photo အဖြစ် ပြန်ပို့ပေးပါ။")
+        return
+    try:
+        db["bot_settings"].update_one(
+            {"key": "magic_portal_image"},
+            {"$set": {"key": "magic_portal_image", "file_id": file_id}},
+            upsert=True,
+        )
+        await message.reply_text("✅ Magic Portal ပုံ သိမ်းပြီးပါပြီ။ /maybe နဲ့ Card ဖမ်းတဲ့အခါ အရင်ပြသပေးပါမယ်။")
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Could not save Magic Portal image")
+        await message.reply_text("❌ ပုံသိမ်းရာမှာ Error ဖြစ်နေပါတယ်။ Log ကို စစ်ဆေးပါ။")
+
+
 async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Identify the card image this command replies to, with copy and one-tap catch buttons."""
     chat = update.effective_chat
@@ -565,6 +603,20 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         await message.reply_text(error_message, parse_mode=ParseMode.HTML)
         return
     SPAWNED_CARDS.pop(chat.id, None)
+    try:
+        portal_setting = db["bot_settings"].find_one({"key": "magic_portal_image"}) or {}
+        portal_file_id = portal_setting.get("file_id")
+        if portal_file_id:
+            portal_message = await message.reply_photo(
+                photo=portal_file_id,
+                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
+                parse_mode=ParseMode.HTML,
+            )
+            await asyncio.sleep(1.5)
+            await portal_message.delete()
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Magic Portal preview could not be displayed")
     await _animate_successful_catch(message)
     await message.reply_text(
         f"╭━━━━━━━━━━━━━━━━━━╮\n"
@@ -605,6 +657,7 @@ async def dot_w_alias(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
 def get_game_handlers():
     return [
         CommandHandler(["maybe", "roll"], catch_command, block=False),
+        CommandHandler("setportal", set_portal_image, block=False),
         CommandHandler("w", card_name_command, block=False),
         CallbackQueryHandler(catch_button_callback, pattern=r"^ncatch:", block=False),
         CommandHandler("collection", collection_command, block=False),
