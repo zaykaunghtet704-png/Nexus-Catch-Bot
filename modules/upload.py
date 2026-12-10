@@ -143,6 +143,9 @@ async def upload(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             parse_mode=ParseMode.HTML,
         )
         char["message_id"] = msg.message_id
+        if msg.photo:
+            char["telegram_file_id"] = msg.photo[-1].file_id
+            char["telegram_file_unique_id"] = msg.photo[-1].file_unique_id
         cards_col.insert_one(char)
         await update.message.reply_text(
             f"✅ <b>{name}</b> ကို အောင်မြင်စွာ ထည့်သွင်းပြီးပါပြီ!\n"
@@ -254,6 +257,9 @@ async def uploadchar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
             parse_mode=ParseMode.HTML,
         )
         char["message_id"] = msg.message_id
+        if msg.photo:
+            char["telegram_file_id"] = msg.photo[-1].file_id
+            char["telegram_file_unique_id"] = msg.photo[-1].file_unique_id
         cards_col.insert_one(char)
         await update.message.reply_text(
             f"✅ <b>{parsed['name']}</b> ကို ထည့်သွင်းပြီးပါပြီ!\n"
