@@ -618,7 +618,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
                 portal_buffer.seek(0)
             portal_message = await message.reply_photo(
                 photo=InputFile(portal_buffer, filename="magic_portal.jpg"),
-                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\\n\\n✦ A new card is emerging ✦",
+                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
                 parse_mode=ParseMode.HTML,
             )
             await asyncio.sleep(1.5)
