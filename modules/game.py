@@ -8,7 +8,7 @@ import aiohttp
 from PIL import Image, ImageOps
 from datetime import datetime, timezone
 from html import escape
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, CopyTextButton
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, CopyTextButton, InputFile
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes, CommandHandler, MessageHandler, CallbackQueryHandler, filters
 
@@ -607,9 +607,18 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         portal_setting = db["bot_settings"].find_one({"key": "magic_portal_image"}) or {}
         portal_file_id = portal_setting.get("file_id")
         if portal_file_id:
+            # Telegram Document file_id ကို Photo အဖြစ် တိုက်ရိုက်မပို့နိုင်သောကြောင့်
+            # အရင် Download လုပ်ပြီး JPEG Photo အဖြစ် ပြောင်းပို့သည်။
+            portal_telegram_file = await context.bot.get_file(portal_file_id)
+            portal_bytes = bytes(await portal_telegram_file.download_as_bytearray())
+            with Image.open(io.BytesIO(portal_bytes)) as source_image:
+                portal_image = ImageOps.exif_transpose(source_image).convert("RGB")
+                portal_buffer = io.BytesIO()
+                portal_image.save(portal_buffer, format="JPEG", quality=92)
+                portal_buffer.seek(0)
             portal_message = await message.reply_photo(
-                photo=portal_file_id,
-                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
+                photo=InputFile(portal_buffer, filename="magic_portal.jpg"),
+                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\\n\\n✦ A new card is emerging ✦",
                 parse_mode=ParseMode.HTML,
             )
             await asyncio.sleep(1.5)
