@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from html import escape
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, CopyTextButton
 from telegram.constants import ParseMode
-from telegram.ext import ContextTypes, CommandHandler, MessageHandler, filters
+from telegram.ext import ContextTypes, CommandHandler, MessageHandler, CallbackQueryHandler, filters
 
 from database import atomic, cards_col, inventory_col, users_col, chats_col, db
 
@@ -16,6 +16,7 @@ except ImportError:
 SPAWNED_CARDS = {}
 weekly_catches_col = db["weekly_catches"]
 group_stats_col = db["group_stats"]
+card_drops_col = db["card_drops"]
 DEFAULT_SPAWN_THRESHOLD = 100
 
 # Rare, Epic, Legendary နှင့် Mythic ကို ပုံမှန်ဖမ်းယူနိုင်သည်။
@@ -183,9 +184,18 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     try:
         image_url = spawned_card.get("img_url") or spawned_card.get("image")
         if image_url:
-            await context.bot.send_photo(chat_id=chat_id, photo=image_url, caption=caption, parse_mode=ParseMode.HTML)
+            sent_message = await context.bot.send_photo(chat_id=chat_id, photo=image_url, caption=caption, parse_mode=ParseMode.HTML)
         else:
-            await context.bot.send_message(chat_id=chat_id, text=caption, parse_mode=ParseMode.HTML)
+            sent_message = await context.bot.send_message(chat_id=chat_id, text=caption, parse_mode=ParseMode.HTML)
+        card_drops_col.update_one(
+            {"chat_id": chat_id, "message_id": sent_message.message_id},
+            {"$set": {
+                "chat_id": chat_id, "message_id": sent_message.message_id,
+                "card_id": str(spawned_card.get("card_id") or spawned_card.get("id") or ""),
+                "card": spawned_card,
+            }},
+            upsert=True,
+        )
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Could not announce spawned card in %s", chat_id)
@@ -202,33 +212,42 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
 
 
 async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """Show the current group's active drop card name with a native copy button."""
+    """Identify the card image this command replies to, with copy and one-tap catch buttons."""
     chat = update.effective_chat
     message = update.effective_message
     if not chat or chat.type not in ("group", "supergroup") or not message:
         if message:
-            await message.reply_text("❌ /w ကို Card Drop ရှိတဲ့ Group ထဲမှာပဲ အသုံးပြုနိုင်ပါတယ်။")
+            await message.reply_text("❌ /w ကို Nexus Bot က Card ပုံ Drop လုပ်ထားတဲ့ Group ထဲမှာ အသုံးပြုပါ။")
+        return
+
+    replied = message.reply_to_message
+    if not replied:
+        await message.reply_text("❌ Nexus Bot က Drop လုပ်ထားတဲ့ Card ပုံကို Reply လုပ်ပြီး /w ရိုက်ပါ။")
         return
     try:
-        chat_doc = chats_col.find_one({"chat_id": chat.id}) or {}
-        card = chat_doc.get("active_card") or SPAWNED_CARDS.get(chat.id)
+        drop = card_drops_col.find_one({"chat_id": chat.id, "message_id": replied.message_id})
     except Exception:
-        card = SPAWNED_CARDS.get(chat.id)
-    if not card:
-        await message.reply_text("❌ ဒီ Group မှာ လက်ရှိဖမ်းယူရန် Card မရှိသေးပါ။")
+        drop = None
+    if not drop:
+        await message.reply_text("❌ ဒီပုံက Nexus Bot ရဲ့ သိမ်းထားတဲ့ Card Drop ပုံ မဟုတ်ပါ။ Nexus Bot က Drop လုပ်ထားတဲ့ပုံကို Reply လုပ်ပါ။")
         return
+
+    card = drop.get("card") or {}
     name = str(card.get("name") or "").strip()
+    card_id = str(drop.get("card_id") or card.get("card_id") or card.get("id") or "").strip()
     if not name:
-        await message.reply_text("❌ လက်ရှိ Card အမည်ကို ရှာမတွေ့ပါ။")
+        await message.reply_text("❌ ဒီ Card ရဲ့ နာမည်ကို Database ထဲမှာ မတွေ့ပါ။")
         return
+
     keyboard = InlineKeyboardMarkup([
         [
             InlineKeyboardButton("📋 Copy Name", copy_text=CopyTextButton(text=name)),
             InlineKeyboardButton("🎯 Copy /maybe", copy_text=CopyTextButton(text=f"/maybe {name}")),
-        ]
+        ],
+        [InlineKeyboardButton("⚡ ဖမ်းမယ်", callback_data=f"ncatch:{card_id}")],
     ])
     await message.reply_text(
-        f"🎴 <b>Current Card Name</b>\n\n"
+        f"🎴 <b>NEXUS CARD NAME</b>\n\n"
         f"<code>{escape(name)}</code>\n\n"
         f"ဖမ်းရန်: <code>/maybe {escape(name)}</code>",
         parse_mode=ParseMode.HTML,
@@ -236,17 +255,42 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     )
 
 
-async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Run the normal catch flow for the user who pressed the one-tap button."""
+    query = update.callback_query
+    if not query:
+        return
+    await query.answer()
+    chat = query.message.chat if query.message else None
+    if not chat or chat.type not in ("group", "supergroup"):
+        return
+    data = str(query.data or "")
+    if not data.startswith("ncatch:"):
+        return
+    requested_id = data.split(":", 1)[1]
+    try:
+        chat_doc = chats_col.find_one({"chat_id": chat.id}) or {}
+        active_card = chat_doc.get("active_card") or SPAWNED_CARDS.get(chat.id)
+    except Exception:
+        active_card = SPAWNED_CARDS.get(chat.id)
+    active_id = str((active_card or {}).get("card_id") or (active_card or {}).get("id") or "")
+    if not active_card or not requested_id or requested_id != active_id:
+        await query.message.reply_text("❌ ဒီ Card ကို ဖမ်းယူလို့ မရတော့ပါ။ Card အသစ် Drop ဖြစ်နေပါက အဲဒီပုံကို Reply လုပ်ပြီး /w ပြန်ရိုက်ပါ။")
+        return
+    await catch_command(update, context, forced_name=str(active_card.get("name") or ""))
+
+
+async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forced_name: str | None = None) -> None:
     chat, user, message = update.effective_chat, update.effective_user, update.effective_message
     if not chat or not user or not message:
         return
-    if not context.args:
+    if not context.args and not forced_name:
         await message.reply_text("❌ အသုံးပြုပုံ: /maybe [Character Name] [Verification Answer]")
         return
 
     # Last numeric argument is a human verification answer for high-rarity cards.
     answer = None
-    name_parts = list(context.args)
+    name_parts = forced_name.split() if forced_name else list(context.args)
     if len(name_parts) >= 2 and name_parts[-1].isdigit():
         answer = int(name_parts.pop())
     guess_name = " ".join(name_parts).strip().casefold()
@@ -384,6 +428,7 @@ def get_game_handlers():
     return [
         CommandHandler(["maybe", "roll"], catch_command, block=False),
         CommandHandler("w", card_name_command, block=False),
+        CallbackQueryHandler(catch_button_callback, pattern=r"^ncatch:", block=False),
         CommandHandler("collection", collection_command, block=False),
         CommandHandler("leaderboard", leaderboard_command, block=False),
         MessageHandler(filters.ChatType.GROUPS & (~filters.COMMAND) & (~filters.StatusUpdate.ALL), message_counter, block=False),
