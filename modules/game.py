@@ -221,11 +221,16 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if not name:
         await message.reply_text("❌ လက်ရှိ Card အမည်ကို ရှာမတွေ့ပါ။")
         return
-    keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton("📋 Copy Name", copy_text=CopyTextButton(text=name))
-    ]])
+    keyboard = InlineKeyboardMarkup([
+        [
+            InlineKeyboardButton("📋 Copy Name", copy_text=CopyTextButton(text=name)),
+            InlineKeyboardButton("🎯 Copy /maybe", copy_text=CopyTextButton(text=f"/maybe {name}")),
+        ]
+    ])
     await message.reply_text(
-        f"🎴 <b>Current Card Name</b>\n\n<code>{escape(name)}</code>",
+        f"🎴 <b>Current Card Name</b>\n\n"
+        f"<code>{escape(name)}</code>\n\n"
+        f"ဖမ်းရန်: <code>/maybe {escape(name)}</code>",
         parse_mode=ParseMode.HTML,
         reply_markup=keyboard,
     )
