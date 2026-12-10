@@ -421,21 +421,32 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 async def _animate_successful_catch(message) -> None:
-    """Show a compact, fast-moving Nexus energy charge before the catch result."""
+    """Show a tiny colored energy-flow animation, then remove it before the result."""
     frames = [
-        "<b>✧ NEXUS ✧</b>\n<code>ϟ ━ ✧ ━ ✦ ━ ⚜</code>\n<code>▰▱▱▱▱</code> <b>20%</b>",
-        "<b>✧ NEXUS ✧</b>\n<code>━ ϟ ━ ✧ ━ ✦ ━</code>\n<code>▰▰▱▱▱</code> <b>40%</b>",
-        "<b>✧ NEXUS ✧</b>\n<code>✦ ━ ⚜ ━ ϟ ━ ✧</code>\n<code>▰▰▰▰▱</code> <b>80%</b>",
-        "<b>✧ NEXUS ✧</b>\n<code>⚜ ━ ✦ ━ ✧ ━ ϟ</code>\n<code>▰▰▰▰▰</code> <b>100%</b>",
+        "🟣 <code>ϟ ━ ✧ ━ ✦ ━ ⚜</code> 🩵\n<code>▰▱▱▱▱</code> <b>20%</b>",
+        "🩵 <code>━ ϟ ━ ✧ ━ ✦ ━</code> 🩷\n<code>▰▰▱▱▱</code> <b>40%</b>",
+        "🩷 <code>✦ ━ ⚜ ━ ϟ ━</code> 🟣\n<code>▰▰▰▱▱</code> <b>60%</b>",
+        "🟣 <code>⚜ ━ ✦ ━ ✧ ━</code> 🩵\n<code>▰▰▰▰▱</code> <b>80%</b>",
+        "🩵 <code>✧ ━ ϟ ━ ⚜ ━</code> 🩷\n<code>▰▰▰▰▰</code> <b>100%</b>",
+        "🩷 <code>ϟ ━ ✦ ━ ✧ ━ ⚜</code> 🟣\n<b>✦ RELEASE ✦</b>",
     ]
+    animation = None
     try:
         animation = await message.reply_text(frames[0], parse_mode=ParseMode.HTML)
         for frame in frames[1:]:
-            await asyncio.sleep(0.45)
+            await asyncio.sleep(0.30)
             await animation.edit_text(frame, parse_mode=ParseMode.HTML)
+        await asyncio.sleep(0.35)
     except Exception:
         import logging
-        logging.getLogger(__name__).exception("Nexus catch animation failed")
+        logging.getLogger(__name__).exception("Nexus catch animation playback failed")
+    finally:
+        if animation is not None:
+            try:
+                await animation.delete()
+            except Exception:
+                import logging
+                logging.getLogger(__name__).warning("Could not delete Nexus catch animation message", exc_info=True)
 
 
 async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forced_name: str | None = None) -> None:
