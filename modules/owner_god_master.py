@@ -1372,20 +1372,29 @@ async def drop_card_to_group_command(
     """Owner selects one database card and sends it as a catchable drop to a target group."""
     if not await require_owner(update):
         return
-    if len(context.args) != 2:
+    current_chat = update.effective_chat
+    if len(context.args) == 1 and current_chat and current_chat.type in ("group", "supergroup"):
+        card_id = context.args[0].strip()
+        group_id = current_chat.id
+    elif len(context.args) == 2:
+        card_id = context.args[0].strip()
+        try:
+            group_id = int(context.args[1])
+            if group_id >= 0:
+                raise ValueError
+        except ValueError:
+            await send_html(update, "❌ Group ID မှားနေပါသည်။ -100 ဖြင့် စသော Group ID ထည့်ပါ။")
+            return
+    else:
         await send_html(
             update,
             "🎴 <b>သတ်မှတ် Group ထဲ Card ချပေးရန်</b>\n"
-            "<code>/dropcard [CARD_ID] [GROUP_ID]</code>\n\n"
-            "ဥပမာ: <code>/dropcard N001 -1001234567890</code>\n"
-            "Card ID ကို Database ထဲက Card ID သုံးပါ။ Group ID သည် -100 ဖြင့် စနိုင်ပါသည်။",
+            "ရွေးထားတဲ့ Group ထဲမှာ: <code>/dropcard [CARD_ID]</code>\n"
+            "Bot Private Chat မှ: <code>/dropcard [CARD_ID] [GROUP_ID]</code>\n\n"
+            "ဥပမာ: <code>/dropcard N001 -1001234567890</code>",
         )
         return
-    card_id = context.args[0].strip()
     try:
-        group_id = int(context.args[1])
-        if group_id >= 0:
-            raise ValueError
         card = cards_col.find_one({"$or": [{"card_id": card_id}, {"id": card_id}]})
         if not card:
             await send_html(update, "❌ ဒီ Card ID ကို Database ထဲမှာ မတွေ့ပါ။")
