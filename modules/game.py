@@ -567,12 +567,6 @@ def get_game_handlers():
     return [
         CommandHandler(["maybe", "roll"], catch_command, block=False),
         CommandHandler("w", card_name_command, block=False),
-        # Telegram group တွေမှာ အသုံးများတဲ့ .w ပုံစံကိုလည်း လက်ခံပါ။
-        MessageHandler(
-            filters.ChatType.GROUPS & filters.Regex(r"^\.w(?:@\w+)?(?:\s|$)"),
-            card_name_command,
-            block=False,
-        ),
         CallbackQueryHandler(catch_button_callback, pattern=r"^ncatch:", block=False),
         CommandHandler("collection", collection_command, block=False),
         CommandHandler("leaderboard", leaderboard_command, block=False),
