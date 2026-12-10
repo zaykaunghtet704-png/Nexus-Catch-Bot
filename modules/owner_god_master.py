@@ -207,7 +207,7 @@ async def owner_help_command(
         "<code>/lockdown</code>\n\n"
 
         "📦 <b>MAINTENANCE & GIFTS</b>\n"
-        "<code>/gencode [code] [coins] [gems] [card_id/none] [max_uses]</code>\n"
+        "<code>/createpromo [code] [coins] [gems] [max_uses]</code> (Coins/Gems only)\n"\n        "<code>/dropcard [card_id] [group_id]</code> (သီးခြား Group Card Drop)\n"
         "<code>/cleanghost</code>\n"
         "<code>/dbstats</code>\n"
         "<code>/zipbackup</code>\n\n"
@@ -1301,6 +1301,167 @@ async def redeem_gift_code(
     )
 
 
+
+# ==========================================
+# PROMO CODE (COINS / GEMS ONLY)
+# ==========================================
+
+async def create_promo_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+):
+    """Create a coin/gem-only promo code. Card drops are handled separately."""
+    if not await require_owner(update):
+        return
+    if len(context.args) != 4:
+        await send_html(
+            update,
+            "🎟️ <b>PROMO CODE ဖန်တီးရန်</b>\n"
+            "<code>/createpromo [CODE] [COINS] [GEMS] [MAX_USERS]</code>\n\n"
+            "ဥပမာ: <code>/createpromo NEXUS2026 5000 20 4</code>\n"
+            "ဒီ Promo မှာ Coins/Gems သာပါဝင်ပြီး Card မပါဝင်ပါ။",
+        )
+        return
+    try:
+        code = context.args[0].strip().upper()
+        coins, gems, max_uses = map(int, context.args[1:])
+        if not re.fullmatch(r"[A-Z0-9_-]{3,32}", code):
+            raise ValueError("Code သည် အင်္ဂလိပ်အက္ခရာ/ဂဏန်း ၃ မှ ၃၂ လုံး ဖြစ်ရပါမည်။")
+        if coins < 0 or gems < 0 or max_uses < 1 or (coins == 0 and gems == 0):
+            raise ValueError("Coins/Gems သုညထက်မနည်း၊ အသုံးပြုသူအရေအတွက် ၁ ထက်မနည်း ထည့်ပါ။")
+        existing = codes_col.find_one({"code": code})
+        if existing:
+            await send_html(update, "⚠️ ဒီ Code ရှိပြီးသားပါ။ Code အသစ်သုံးပါ။")
+            return
+        codes_col.insert_one({
+            "code": code,
+            "coins": coins,
+            "gems": gems,
+            "card_id": None,
+            "max_uses": max_uses,
+            "used_count": 0,
+            "used_by": [],
+            "created_at": datetime.utcnow(),
+            "promo_type": "currency_only",
+        })
+        await send_html(
+            update,
+            "✅ <b>PROMO CODE ဖန်တီးပြီးပါပြီ။</b>\n\n"
+            f"🎟️ Code: <code>{safe_html(code)}</code>\n"
+            f"🪙 Coins: <b>+{coins:,}</b>\n"
+            f"💎 Gems: <b>+{gems:,}</b>\n"
+            f"👥 အသုံးပြုနိုင်သူ: <b>{max_uses}</b> ယောက်\n\n"
+            f"အသုံးပြုသူများ: <code>/promo {safe_html(code)}</code>",
+        )
+    except ValueError as exc:
+        await send_html(update, f"❌ {safe_html(exc, 'ဂဏန်းများ မှားနေပါသည်။')}")
+    except Exception:
+        logger.exception("Create promo failed")
+        await send_html(update, "❌ Promo ဖန်တီးရာတွင် Error ဖြစ်နေပါသည်။")
+
+
+# ==========================================
+# MANUAL GROUP CARD DROP (SEPARATE FROM PROMO)
+# ==========================================
+
+async def drop_card_to_group_command(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+):
+    """Owner selects one database card and sends it as a catchable drop to a target group."""
+    if not await require_owner(update):
+        return
+    if len(context.args) != 2:
+        await send_html(
+            update,
+            "🎴 <b>သတ်မှတ် Group ထဲ Card ချပေးရန်</b>\n"
+            "<code>/dropcard [CARD_ID] [GROUP_ID]</code>\n\n"
+            "ဥပမာ: <code>/dropcard N001 -1001234567890</code>\n"
+            "Card ID ကို Database ထဲက Card ID သုံးပါ။ Group ID သည် -100 ဖြင့် စနိုင်ပါသည်။",
+        )
+        return
+    card_id = context.args[0].strip()
+    try:
+        group_id = int(context.args[1])
+        if group_id >= 0:
+            raise ValueError
+        card = cards_col.find_one({"$or": [{"card_id": card_id}, {"id": card_id}]})
+        if not card:
+            await send_html(update, "❌ ဒီ Card ID ကို Database ထဲမှာ မတွေ့ပါ။")
+            return
+        target_chat = await context.bot.get_chat(group_id)
+        if target_chat.type not in ("group", "supergroup"):
+            await send_html(update, "❌ ထည့်ထားတဲ့ ID က Group ID မဟုတ်ပါ။")
+            return
+        now = datetime.utcnow().replace(tzinfo=__import__("datetime").timezone.utc)
+        card_data = dict(card)
+        card_data.pop("_id", None)
+        chats_col.update_one(
+            {"chat_id": group_id},
+            {"$set": {
+                "chat_id": group_id,
+                "chat_title": target_chat.title or "Group",
+                "active_card": card_data,
+                "spawned_at": now.isoformat(),
+                "message_count": 0,
+                "manual_drop": True,
+            }},
+            upsert=True,
+        )
+        caption = (
+            "✦ <b>NEXUS SPECIAL DROP</b> ✦\n"
+            f"🎴 <b>{safe_html(card.get('name'))}</b>\n"
+            f"📺 Anime: {safe_html(card.get('anime'))}\n"
+            f"💎 Rarity: <b>{safe_html(card.get('rarity'))}</b>\n\n"
+            "🏹 <b>WHO WILL CLAIM?</b>\n"
+            "<code>/maybe Character Name</code>"
+        )
+        image_source = card.get("img_url") or card.get("image") or card.get("image_url") or card.get("telegram_file_id")
+        if image_source:
+            sent = await context.bot.send_photo(
+                chat_id=group_id, photo=image_source, caption=caption,
+                parse_mode=ParseMode.HTML,
+            )
+        else:
+            sent = await context.bot.send_message(
+                chat_id=group_id, text=caption, parse_mode=ParseMode.HTML,
+            )
+        card_drops = db["card_drops"]
+        card_drops.update_one(
+            {"chat_id": group_id, "message_id": sent.message_id},
+            {"$set": {
+                "chat_id": group_id,
+                "message_id": sent.message_id,
+                "card_id": str(card.get("card_id") or card.get("id") or card_id),
+                "telegram_file_id": sent.photo[-1].file_id if sent.photo else "",
+                "telegram_file_unique_id": sent.photo[-1].file_unique_id if sent.photo else "",
+                "card": card_data,
+                "manual_drop": True,
+            }},
+            upsert=True,
+        )
+        await send_html(
+            update,
+            "✅ <b>Card ကို သတ်မှတ်ထားတဲ့ Group ထဲ ချပေးပြီးပါပြီ။</b>\n"
+            f"🎴 {safe_html(card.get('name'))}\n"
+            f"👥 Group: <code>{group_id}</code>\n"
+            "အဲဒီ Group ထဲက Member တွေ /maybe နဲ့ ဖမ်းနိုင်ပါပြီ။",
+        )
+    except ValueError:
+        await send_html(update, "❌ Group ID မှားနေပါသည်။ -100 ဖြင့် စသော Group ID ထည့်ပါ။")
+    except Exception:
+        logger.exception("Manual group card drop failed")
+        # If Telegram send failed, clear the card so the group is not left locked.
+        try:
+            chats_col.update_one(
+                {"chat_id": group_id},
+                {"$set": {"active_card": None, "spawned_at": None, "manual_drop": False}},
+            )
+        except Exception:
+            logger.exception("Could not clear failed manual drop")
+        await send_html(update, "❌ Group ထဲ Card ချပေးမရပါ။ Bot ကို အဲဒီ Group ထဲထည့်ထားပြီး Send Photo/Message ခွင့်ရှိမရှိ စစ်ပါ။")
+
+
 # ==========================================
 # CLEAN GHOST DATA
 # ==========================================
@@ -1606,7 +1767,7 @@ def get_master_owner_handlers():
         CommandHandler("lockdown", emergency_lockdown),
 
         # Maintenance & Gifts
-        CommandHandler("gencode", generate_gift_code),
+        CommandHandler("gencode", generate_gift_code),\n        CommandHandler("createpromo", create_promo_command),\n        CommandHandler("dropcard", drop_card_to_group_command),
         CommandHandler("cleanghost", clean_ghost_data),
         CommandHandler("dbstats", db_stats_detailed),
         CommandHandler("zipbackup", full_zip_backup),
