@@ -12,7 +12,7 @@ import logging
 import asyncio
 import zipfile
 
-from datetime import datetime
+from datetime import datetime, timezone
 from html import escape
 import re
 
@@ -1394,7 +1394,7 @@ async def drop_card_to_group_command(
         if target_chat.type not in ("group", "supergroup"):
             await send_html(update, "❌ ထည့်ထားတဲ့ ID က Group ID မဟုတ်ပါ။")
             return
-        now = datetime.utcnow().replace(tzinfo=__import__("datetime").timezone.utc)
+        now = datetime.now(timezone.utc)
         card_data = dict(card)
         card_data.pop("_id", None)
         chats_col.update_one(
