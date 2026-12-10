@@ -1,5 +1,10 @@
 """Nexus Catch group card spawning and verified catching."""
 import random
+import asyncio
+import io
+
+import aiohttp
+from PIL import Image, ImageOps
 from datetime import datetime, timezone
 from html import escape
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, CopyTextButton
@@ -30,6 +35,98 @@ HIGH_RARITIES = {
 def _rarity_key(value):
     """Rarity label မှ emoji များဖယ်ပြီး အမည်ကို တစ်ပုံစံတည်း ပြောင်းသည်။"""
     return "".join(ch for ch in str(value or "").casefold() if ch.isalnum() or ch.isspace()).strip()
+
+def _image_dhash(image_bytes):
+    """Create a 64-bit perceptual hash that tolerates Telegram photo compression."""
+    with Image.open(io.BytesIO(image_bytes)) as source:
+        image = ImageOps.exif_transpose(source).convert("L").resize((9, 8))
+        pixels = list(image.getdata())
+    bits = 0
+    for y in range(8):
+        for x in range(8):
+            bits = (bits << 1) | int(pixels[y * 9 + x] > pixels[y * 9 + x + 1])
+    return f"{bits:016x}"
+
+
+def _hash_distance(left, right):
+    try:
+        return (int(left, 16) ^ int(right, 16)).bit_count()
+    except (TypeError, ValueError):
+        return 64
+
+
+async def _photo_bytes(bot, file_or_url):
+    """Download a Telegram file_id or a public image URL."""
+    source = str(file_or_url or "").strip()
+    if not source:
+        return None
+    try:
+        if source.startswith(("http://", "https://")):
+            timeout = aiohttp.ClientTimeout(total=18)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(source) as response:
+                    if response.status != 200:
+                        return None
+                    data = await response.read()
+        else:
+            telegram_file = await bot.get_file(source)
+            data = bytes(await telegram_file.download_as_bytearray())
+        return data if data else None
+    except Exception:
+        return None
+
+
+async def _match_card_by_image(bot, photo, card_documents):
+    """Match a replied Telegram photo against every card image in the database."""
+    target_bytes = await _photo_bytes(bot, photo.file_id)
+    if not target_bytes:
+        return None
+    try:
+        target_hash = _image_dhash(target_bytes)
+    except Exception:
+        return None
+
+    semaphore = asyncio.Semaphore(8)
+
+    async def check_card(card):
+        saved_hash = card.get("image_dhash")
+        if not saved_hash:
+            image_source = (
+                card.get("img_url") or card.get("image")
+                or card.get("telegram_file_id") or card.get("file_id")
+            )
+            if not image_source:
+                return None
+            async with semaphore:
+                image_bytes = await _photo_bytes(bot, image_source)
+            if not image_bytes:
+                return None
+            try:
+                saved_hash = _image_dhash(image_bytes)
+                cards_col.update_one(
+                    {"_id": card.get("_id")},
+                    {"$set": {"image_dhash": saved_hash}},
+                )
+            except Exception:
+                return None
+        distance = _hash_distance(target_hash, saved_hash)
+        return (distance, card) if distance <= 10 else None
+
+    results = await asyncio.gather(
+        *(check_card(card) for card in card_documents),
+        return_exceptions=True,
+    )
+    matches = [
+        result for result in results
+        if isinstance(result, tuple) and result[0] <= 10
+    ]
+    if not matches:
+        return None
+    matches.sort(key=lambda item: item[0])
+    if len(matches) > 1 and matches[1][0] - matches[0][0] <= 1:
+        return None
+    return matches[0][1]
+
 
 def _utcnow():
     return datetime.now(timezone.utc)
@@ -259,6 +356,10 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
                     ):
                         card = saved_card
                         break
+                if not card:
+                    card = await _match_card_by_image(
+                        context.bot, photo, list(cards_col.find())
+                    )
             except Exception:
                 import logging
                 logging.getLogger(__name__).exception("Could not match replied photo against card database")
