@@ -38,8 +38,44 @@ async def top_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not rows:
         await update.effective_message.reply_text("🏆 Collector မရှိသေးပါ။")
         return
-    body = "\n".join(f"{i}. <code>{r['_id']}</code> — <b>{r['count']} Cards</b>" for i, r in enumerate(rows, 1))
-    await update.effective_message.reply_text("🏆 <b>TOP 10 COLLECTORS</b>\n" + body, parse_mode=ParseMode.HTML)
+
+    lines = []
+    for i, row in enumerate(rows, 1):
+        uid = row.get("_id")
+        try:
+            user_id = int(uid)
+        except (TypeError, ValueError):
+            user_id = uid
+
+        user_doc = users_col.find_one({"user_id": user_id}) or {}
+        if not user_doc and str(user_id) != str(uid):
+            user_doc = users_col.find_one({"user_id": str(uid)}) or {}
+
+        first_name = str(user_doc.get("first_name") or "").strip()
+        last_name = str(user_doc.get("last_name") or "").strip()
+        display_name = " ".join(part for part in (first_name, last_name) if part).strip()
+
+        if not display_name:
+            try:
+                telegram_user = await context.bot.get_chat(user_id)
+                display_name = str(getattr(telegram_user, "first_name", "") or "").strip()
+                last_name = str(getattr(telegram_user, "last_name", "") or "").strip()
+                display_name = " ".join(part for part in (display_name, last_name) if part).strip()
+            except Exception:
+                display_name = ""
+
+        if not display_name:
+            display_name = "Collector"
+
+        mention = f'<a href="tg://user?id={escape(str(user_id))}">{escape(display_name)}</a>'
+        lines.append(f"{i}. {mention} — <b>{int(row.get('count', 0))} Cards</b>")
+
+    body = "\n".join(lines)
+    await update.effective_message.reply_text(
+        "🏆 <b>TOP 10 COLLECTORS</b>\n" + body,
+        parse_mode=ParseMode.HTML,
+        disable_web_page_preview=True,
+    )
 
 
 async def ctop_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
