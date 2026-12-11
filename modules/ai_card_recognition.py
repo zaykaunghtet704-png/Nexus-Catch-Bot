@@ -247,7 +247,7 @@ async def _next_card_id():
             highest = 0
             for card in cards_col.find({}):
                 for candidate in (card.get("card_id"), card.get("id")):
-                    match = re.search(r"\{.*\}", raw, re.S)
+                    match = re.search(r"(\d+)", str(candidate or ""))
                     if match:
                         highest = max(highest, int(match.group(1)))
             next_value = highest + 1
