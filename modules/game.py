@@ -475,20 +475,22 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 async def _animate_successful_catch(message) -> None:
-    """Show a very short compact energy-flow animation, then remove it."""
+    """Show a short floating middle-finger emoji animation, then remove it."""
     frames = [
-        "🟣 <code>ϟ ━ ✧ ━ ✦ ━ ⚜</code> 🩵",
-        "🩵 <code>━ ϟ ━ ✧ ━ ✦ ━</code> 🩷",
-        "🩷 <code>✦ ━ ⚜ ━ ϟ ━</code> 🟣",
-        "🟣 <code>⚜ ━ ✦ ━ ✧ ━ ϟ</code> 🩵",
+        "✨ <code>              </code> ✨\n          🖕\n   ｡ﾟ･ ｡ﾟ･ ｡ﾟ･",
+        "💫 <code>         </code> 💫\n       🖕\n      ✦ ｡ﾟ･ ✦",
+        "✨ <code>    </code> ✨\n    🖕\n  ･ﾟ｡ ✧ ･ﾟ｡",
+        "💫 <code>       </code> 💫\n        🖕\n    ✦ ｡ﾟ･ ✦",
+        "✨ <code>            </code> ✨\n             🖕\n  ｡ﾟ･ ｡ﾟ･ ｡ﾟ･",
+        "🌀 <b>F L O A T I N G  V I B E</b> 🌀\n          🖕\n     ✧･ﾟ: *✧･ﾟ:*",
     ]
     animation = None
     try:
         animation = await message.reply_text(frames[0], parse_mode=ParseMode.HTML)
         for frame in frames[1:]:
-            await asyncio.sleep(0.12)
+            await asyncio.sleep(0.22)
             await animation.edit_text(frame, parse_mode=ParseMode.HTML)
-        await asyncio.sleep(0.10)
+        await asyncio.sleep(0.18)
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Nexus catch animation playback failed")
