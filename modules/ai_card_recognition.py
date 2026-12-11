@@ -10,6 +10,7 @@ import shutil
 import tempfile
 import uuid
 from datetime import datetime, timezone
+from html import escape
 
 import aiohttp
 from PIL import Image, ImageOps
@@ -236,7 +237,7 @@ async def ai_media_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "✨ <b>NEXUS AI CARD RECOGNITION</b>\n"
             "━━━━━━━━━━━━━━━━━━\n"
             f"👤 <b>Character:</b> {result['name']}\n"
-            f"📺 <b>Anime:</b> {result['anime']}\n"
+            f"📺 <b>Anime:</b> {escape(result['anime'])}\n"
             f"💎 <b>Rarity:</b> {result['rarity']}\n"
             f"🎯 <b>Confidence:</b> {result['confidence']}%"
             f"{alt_text}{notes}\n\n"
@@ -288,9 +289,9 @@ async def ai_card_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "🎴 <b>NEXUS CARD DATABASE</b>\n"
                 "━━━━━━━━━━━━━━━━━━\n"
                 f"🆔 <b>ID:</b> <code>{card_id}</code>\n"
-                f"🍀 <b>Name:</b> {result['name']}\n"
+                f"🍀 <b>Name:</b> {escape(result['name'])}\n"
                 f"📺 <b>Anime:</b> {result['anime']}\n"
-                f"💎 <b>Rarity:</b> {result['rarity']}"
+                f"💎 <b>Rarity:</b> {escape(result['rarity'])}"
             ),
             parse_mode=ParseMode.HTML,
         )
@@ -323,9 +324,9 @@ async def ai_card_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             caption=(
                 "✅ <b>CARD ADDED SUCCESSFULLY</b>\n\n"
                 f"🆔 ID: <code>{card_id}</code>\n"
-                f"👤 Name: <b>{result['name']}</b>\n"
-                f"📺 Anime: {result['anime']}\n"
-                f"💎 Rarity: {result['rarity']}\n"
+                f"👤 Name: <b>{escape(result['name'])}</b>\n"
+                f"📺 Anime: {escape(result['anime'])}\n"
+                f"💎 Rarity: {escape(result['rarity'])}\n"
                 f"🎯 AI Confidence: {result['confidence']}%\n\n"
                 "📢 Character Channel နဲ့ Database ထဲ ထည့်ပြီးပါပြီ။"
             ),
