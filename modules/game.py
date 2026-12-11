@@ -653,13 +653,26 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         import logging
         logging.getLogger(__name__).exception("Magic Portal preview could not be displayed")
     await _animate_successful_catch(message)
+    rarity = str(actual_card.get("rarity", "Common"))
+    rarity_icons = {
+        "Common": "🍃", "Uncommon": "🌿", "Rare": "💠", "Epic": "✨",
+        "Legendary": "🏆", "Mythic": "🔥", "Divine": "⚜️",
+        "Celestial": "🌌", "Eternal": "♾️", "Ultimate": "⚡",
+        "Supreme": "👑", "Transcendent": "🌠", "Premium Edition": "💎",
+    }
+    rarity_icon = rarity_icons.get(rarity, "🎴")
+    anime = escape(str(actual_card.get("anime", "Unknown")))
     await message.reply_text(
-        f"╭━━━━━━━━━━━━━━━━━━╮\n"
-        f"       🎉 <b>CARD CAPTURED!</b>\n"
-        f"╰━━━━━━━━━━━━━━━━━━╯\n\n"
+        "╭━━━ ✦ <b>NEXUS</b> ✦ ━━━╮\n"
+        "      🎉 <b>CARD CAPTURED</b>\n"
+        "╰━━━━━━━━━━━━━━━━━━╯\n\n"
         f"🌸 <b>{escape(str(actual_card.get('name', 'Unknown')))}</b>\n"
-        f"💎 Rarity: <b>{escape(str(actual_card.get('rarity', 'Common')))}</b>\n"
-        f"🪙 +{100 + catch_bonus} Coins  |  ⚡ +10 XP",
+        f"📺 <i>{anime}</i>\n"
+        f"{rarity_icon} <b>{escape(rarity.upper())}</b>\n\n"
+        "╭───── ✧ REWARDS ✧ ─────╮\n"
+        f"   🪙 <b>+{100 + catch_bonus} Coins</b>\n"
+        "   ⚡ <b>+10 XP</b>\n"
+        "╰━━━━━━━━━━━━━━━━━━━━━━╯",
         parse_mode=ParseMode.HTML,
     )
 
