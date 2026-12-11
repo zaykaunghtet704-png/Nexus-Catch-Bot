@@ -265,6 +265,14 @@ def main() -> None:
         .build()
     )
 
+    # Apply one consistent Unicode font style to outgoing messages and buttons.
+    try:
+        from font_style import install_font_style
+        install_font_style(app.bot)
+        logger.info("Nexus Unicode font style enabled")
+    except Exception:
+        logger.exception("Could not enable Nexus Unicode font style")
+
     app.add_error_handler(error_handler)
 
     # Notify the configured card channel when the bot is added to a group.
