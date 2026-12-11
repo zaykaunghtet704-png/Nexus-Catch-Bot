@@ -161,9 +161,13 @@ async def _recognize(frames, api_key):
             payload = {
                 "model": model,
                 "temperature": 0.2,
-                "max_tokens": 500,
+                "max_tokens": 700,
                 "messages": [{"role": "user", "content": parts}],
             }
+            # Muse Ember supports structured JSON output. Ask for it explicitly
+            # so its natural-language/reasoning text is not mistaken for card data.
+            if model == "meta/muse-ember-1.1:free":
+                payload["response_format"] = {"type": "json_object"}
             try:
                 async with session.post(
                     API_URL,
@@ -192,7 +196,12 @@ async def _recognize(frames, api_key):
                     match = re.search(r"\{.*\}", raw, re.S)
                     if not match:
                         errors.append("%s: invalid JSON response" % model)
-                        logger.warning("OpenRouter model %s returned no JSON object", model)
+                        # Log only a short response excerpt for diagnosis; never log
+                        # request headers, API keys, or image data.
+                        logger.warning(
+                            "OpenRouter model %s returned non-JSON text: %r",
+                            model, raw[:350],
+                        )
                         continue
                     try:
                         data = json.loads(match.group(0))
