@@ -113,6 +113,11 @@ except ImportError:
     from handlers import get_user_handlers
 
 try:
+    from modules.ai_card_recognition import get_ai_card_handlers
+except ImportError:
+    from ai_card_recognition import get_ai_card_handlers
+
+try:
     from modules.owner_god_master import get_master_owner_handlers
 except ImportError:
     try:
@@ -420,6 +425,10 @@ def main() -> None:
     # --------------------------------------
 
     for handler in get_master_owner_handlers():
+        app.add_handler(handler)
+
+    # OWNER-ONLY AI CARD RECOGNITION (private chat media + Add Card button)
+    for handler in get_ai_card_handlers():
         app.add_handler(handler)
 
     # --------------------------------------
