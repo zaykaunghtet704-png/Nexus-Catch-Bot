@@ -143,7 +143,13 @@ async def _recognize(frames, api_key):
     # Try an independent vision provider before falling back to OpenRouter's
     # free router. The NVIDIA free endpoint can temporarily fail its safety service.
     models = []
-    for candidate in (MODEL, "google/gemma-4-31b-it:free", "openrouter/free"):
+    for candidate in (
+        MODEL,
+        "google/gemma-4-26b-a4b-it:free",
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+        "google/gemma-4-31b-it:free",
+        "openrouter/free",
+    ):
         if candidate and candidate not in models:
             models.append(candidate)
 
