@@ -144,6 +144,7 @@ async def _recognize(frames, api_key):
     # free router. The NVIDIA free endpoint can temporarily fail its safety service.
     models = []
     for candidate in (
+        "meta/muse-ember-1.1:free",
         MODEL,
         "google/gemma-4-26b-a4b-it:free",
         "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
