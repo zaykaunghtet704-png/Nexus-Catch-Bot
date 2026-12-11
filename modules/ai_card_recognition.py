@@ -164,9 +164,11 @@ async def _recognize(frames, api_key):
                 "max_tokens": 700,
                 "messages": [{"role": "user", "content": parts}],
             }
-            # Muse Ember supports structured JSON output. Ask for it explicitly
-            # so its natural-language/reasoning text is not mistaken for card data.
+            # Muse Ember always uses reasoning tokens; reserve enough output
+            # budget for reasoning plus the final structured card JSON.
             if model == "meta/muse-ember-1.1:free":
+                payload["max_tokens"] = 2500
+                payload["reasoning"] = {"effort": "minimal"}
                 payload["response_format"] = {"type": "json_object"}
             try:
                 async with session.post(
