@@ -15,9 +15,9 @@ _STYLED = (
 _TRANSLATION = str.maketrans(_UPPER + _LOWER, _STYLED)
 
 _PROTECTED = re.compile(
-    r"(<code\\b[^>]*>.*?</code>|<pre\\b[^>]*>.*?</pre>|<[^>]+>|"
-    r"https?://[^\\s<>]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);|"
-    r"(?<![\\w])/[A-Za-z][A-Za-z0-9_]*(?:\\s+\\[[^]\\n]*\\])?)",
+    r"(<code\b[^>]*>.*?</code>|<pre\b[^>]*>.*?</pre>|<[^>]+>|"
+    r"https?://[^\s<>]+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);|"
+    r"(?<![\w])/[A-Za-z][A-Za-z0-9_]*)",
     re.IGNORECASE | re.DOTALL,
 )
 
@@ -66,12 +66,14 @@ def _style_markup(value):
 
 def install_font_style(bot):
     """Install one outgoing-message formatter for all Nexus feature modules."""
-    if getattr(bot, "_nexus_font_style_installed", False):
+    from telegram import Bot
+
+    if getattr(Bot, "_nexus_font_style_installed", False):
         return
 
-    original_post = bot._post
+    original_post = Bot._post
 
-    async def styled_post(endpoint, data=None, *args, **kwargs):
+    async def styled_post(self, endpoint, data=None, *args, **kwargs):
         if isinstance(data, dict):
             data = dict(data)
             if isinstance(data.get("text"), str) and not data.get("entities"):
@@ -86,10 +88,10 @@ def install_font_style(bot):
                     data["media"] = json.dumps(_style_nested(media), ensure_ascii=False)
                 except (TypeError, ValueError):
                     pass
-        return await original_post(endpoint, data, *args, **kwargs)
+        return await original_post(self, endpoint, data, *args, **kwargs)
 
-    bot._post = styled_post
-    bot._nexus_font_style_installed = True
+    Bot._post = styled_post
+    Bot._nexus_font_style_installed = True
 
     # Style InlineKeyboardButton labels too; callback data and URLs are untouched.
     try:
