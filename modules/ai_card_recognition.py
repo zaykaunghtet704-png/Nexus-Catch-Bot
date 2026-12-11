@@ -178,11 +178,11 @@ async def _recognize(frames, api_key):
                     result = json.loads(body)
                     raw = result["choices"][0]["message"]["content"]
                     if isinstance(raw, list):
-                        raw = "\\n".join(
+                        raw = "\n".join(
                             str(x.get("text", "")) for x in raw if isinstance(x, dict)
                         )
                     raw = str(raw).strip()
-                    match = re.search(r"\\{.*\\}", raw, re.S)
+                    match = re.search(r"\{.*\}", raw, re.S)
                     if not match:
                         errors.append("%s: invalid JSON response" % model)
                         logger.warning("OpenRouter model %s returned no JSON object", model)
@@ -229,7 +229,7 @@ async def _next_card_id():
             highest = 0
             for card in cards_col.find({}):
                 for candidate in (card.get("card_id"), card.get("id")):
-                    match = re.search(r"(\d+)$", str(candidate or ""))
+                    match = re.search(r"\{.*\}", raw, re.S)
                     if match:
                         highest = max(highest, int(match.group(1)))
             next_value = highest + 1
