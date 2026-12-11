@@ -139,45 +139,87 @@ async def _recognize(frames, api_key):
             "type": "image_url",
             "image_url": {"url": "data:image/jpeg;base64," + encoded},
         })
-    payload = {
-        "model": MODEL,
-        "temperature": 0.2,
-        "max_tokens": 500,
-        "messages": [{"role": "user", "content": parts}],
-    }
-    timeout = aiohttp.ClientTimeout(total=90)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        async with session.post(
-            API_URL,
-            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
-            json=payload,
-        ) as response:
-            body = await response.text()
-            if response.status != 200:
-                logger.error("OpenRouter returned HTTP %s: %s", response.status, body[:1200])
-                raise RuntimeError("OpenRouter API Error (HTTP %s)။ API Key, free model availability နဲ့ quota ကို စစ်ပါ။" % response.status)
-            result = json.loads(body)
-    raw = result["choices"][0]["message"]["content"]
-    if isinstance(raw, list):
-        raw = "\n".join(str(x.get("text", "")) for x in raw if isinstance(x, dict))
-    raw = str(raw).strip()
-    match = re.search(r"\{.*\}", raw, re.S)
-    if not match:
-        raise RuntimeError("AI က JSON အဖြေ မပြန်ပေးပါ။ ထပ်စမ်းကြည့်ပါ။")
-    data = json.loads(match.group(0))
-    confidence = max(0, min(100, int(data.get("confidence", 0))))
-    rarity_input = _safe(data.get("rarity"), "Common")
-    rarity_map = {re.sub(r"[^a-z0-9]", "", str(x).casefold()): str(x) for x in RARITIES}
-    rarity = rarity_map.get(re.sub(r"[^a-z0-9]", "", rarity_input.casefold()), "Common")
-    return {
-        "name": _safe(data.get("character_name")),
-        "anime": _safe(data.get("anime_name")),
-        "rarity": rarity,
-        "confidence": confidence,
-        "alternatives": data.get("alternatives", [])[:3] if isinstance(data.get("alternatives"), list) else [],
-        "notes": _safe(data.get("notes"), ""),
-    }
 
+    # Try an independent vision provider before falling back to OpenRouter's
+    # free router. The NVIDIA free endpoint can temporarily fail its safety service.
+    models = []
+    for candidate in (MODEL, "google/gemma-4-31b-it:free", "openrouter/free"):
+        if candidate and candidate not in models:
+            models.append(candidate)
+
+    timeout = aiohttp.ClientTimeout(total=90)
+    errors = []
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        for model in models:
+            payload = {
+                "model": model,
+                "temperature": 0.2,
+                "max_tokens": 500,
+                "messages": [{"role": "user", "content": parts}],
+            }
+            try:
+                async with session.post(
+                    API_URL,
+                    headers={
+                        "Authorization": "Bearer " + api_key,
+                        "Content-Type": "application/json",
+                    },
+                    json=payload,
+                ) as response:
+                    body = await response.text()
+                    if response.status != 200:
+                        # Do not log credentials; only provider response details.
+                        logger.warning(
+                            "OpenRouter model %s returned HTTP %s: %s",
+                            model, response.status, body[:700],
+                        )
+                        errors.append("%s: HTTP %s" % (model, response.status))
+                        continue
+                    result = json.loads(body)
+                    raw = result["choices"][0]["message"]["content"]
+                    if isinstance(raw, list):
+                        raw = "\\n".join(
+                            str(x.get("text", "")) for x in raw if isinstance(x, dict)
+                        )
+                    raw = str(raw).strip()
+                    match = re.search(r"\\{.*\\}", raw, re.S)
+                    if not match:
+                        errors.append("%s: invalid JSON response" % model)
+                        logger.warning("OpenRouter model %s returned no JSON object", model)
+                        continue
+                    try:
+                        data = json.loads(match.group(0))
+                    except json.JSONDecodeError:
+                        errors.append("%s: malformed JSON response" % model)
+                        continue
+                    confidence = max(0, min(100, int(data.get("confidence", 0))))
+                    rarity_input = _safe(data.get("rarity"), "Common")
+                    rarity_map = {
+                        re.sub(r"[^a-z0-9]", "", str(x).casefold()): str(x)
+                        for x in RARITIES
+                    }
+                    rarity = rarity_map.get(
+                        re.sub(r"[^a-z0-9]", "", rarity_input.casefold()), "Common"
+                    )
+                    return {
+                        "name": _safe(data.get("character_name")),
+                        "anime": _safe(data.get("anime_name")),
+                        "rarity": rarity,
+                        "confidence": confidence,
+                        "alternatives": (
+                            data.get("alternatives", [])[:3]
+                            if isinstance(data.get("alternatives"), list) else []
+                        ),
+                        "notes": _safe(data.get("notes"), ""),
+                        "_model": result.get("model") or model,
+                    }
+            except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError) as exc:
+                logger.warning("OpenRouter model %s failed: %s", model, str(exc)[:300])
+                errors.append("%s: %s" % (model, type(exc).__name__))
+
+    raise RuntimeError(
+        "Vision Model များအားလုံး ယာယီမရနိုင်ပါ။ " + "; ".join(errors[:3])
+    )
 
 async def _next_card_id():
     with atomic():
@@ -306,7 +348,7 @@ async def ai_card_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "channel_message_id": channel_post.message_id,
             "message_id": channel_post.message_id,
             "ai_recognition": {
-                "model": MODEL, "confidence": result["confidence"],
+                "model": result.get("_model", MODEL), "confidence": result["confidence"],
                 "alternatives": result["alternatives"],
             },
             "created_at": datetime.now(timezone.utc),
