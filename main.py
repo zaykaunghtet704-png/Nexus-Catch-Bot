@@ -118,6 +118,11 @@ except ImportError:
     from ai_card_recognition import get_ai_card_handlers
 
 try:
+    from modules.ai_card_finder import get_ai_card_finder_handlers
+except ImportError:
+    from ai_card_finder import get_ai_card_finder_handlers
+
+try:
     from modules.owner_god_master import get_master_owner_handlers
 except ImportError:
     try:
@@ -212,6 +217,7 @@ async def post_init(application: Application) -> None:
         BotCommand("ctop", "Top Characters စာရင်း"),
         BotCommand("ranking", "Global Ranking ကြည့်ရန်"),
         BotCommand("search", "Character ရှာဖွေရန်"),
+        BotCommand("findcards", "Anime ထဲမှ Card အသစ်များ ရှာရန် (Owner)"),
         BotCommand("gift", "Gift Commands အကူအညီ"),
         BotCommand("giftcoin", "Coins လက်ဆောင်ပေးရန် (Reply)"),
         BotCommand("giftgem", "Gems လက်ဆောင်ပေးရန် (Reply)"),
@@ -437,6 +443,10 @@ def main() -> None:
 
     # OWNER-ONLY AI CARD RECOGNITION (private chat media + Add Card button)
     for handler in get_ai_card_handlers():
+        app.add_handler(handler)
+
+    # OWNER-ONLY AI CARD FINDER (search anime characters from Jikan)
+    for handler in get_ai_card_finder_handlers():
         app.add_handler(handler)
 
     # --------------------------------------
