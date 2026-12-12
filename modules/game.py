@@ -207,7 +207,7 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
                     return
                 chats_col.update_one(
                     {"_id": chat_doc["_id"]},
-                    {"$set": {"active_card": None, "spawned_at": None, "message_count": 0}},
+                    {"$set": {"active_card": None, "spawned_at": None, "message_count": 0, "active_drop_message_id": None}},
                 )
                 chat_doc["active_card"] = None
                 chat_doc["spawned_at"] = None
@@ -285,6 +285,10 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             sent_message = await context.bot.send_photo(chat_id=chat_id, photo=image_url, caption=caption, parse_mode=ParseMode.HTML)
         else:
             sent_message = await context.bot.send_message(chat_id=chat_id, text=caption, parse_mode=ParseMode.HTML)
+        chats_col.update_one(
+            {"chat_id": chat_id},
+            {"$set": {"active_drop_message_id": sent_message.message_id}},
+        )
         card_drops_col.update_one(
             {"chat_id": chat_id, "message_id": sent_message.message_id},
             {"$set": {
@@ -520,6 +524,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         answer = int(name_parts.pop())
     guess_name = " ".join(name_parts).strip().casefold()
     actual_card = None
+    drop_message_id = None
     error_message = None
     catch_bonus = 0
     challenge_question = None
@@ -573,9 +578,15 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
 
                 if not error_message:
                     if chat_doc:
+                        drop_message_id = chat_doc.get("active_drop_message_id")
                         chats_col.update_one(
                             {"_id": chat_doc["_id"]},
-                            {"$set": {"active_card": None, "last_caught_by": user.id, "last_caught_at": now.isoformat()}},
+                            {"$set": {
+                                "active_card": None,
+                                "active_drop_message_id": None,
+                                "last_caught_by": user.id,
+                                "last_caught_at": now.isoformat(),
+                            }},
                         )
                     card_id = actual_card.get("card_id") or actual_card.get("id")
                     inventory_col.insert_one({
@@ -623,8 +634,18 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         await message.reply_text(error_message, parse_mode=ParseMode.HTML)
         return
     SPAWNED_CARDS.pop(chat.id, None)
+    if drop_message_id:
+        try:
+            await context.bot.delete_message(chat_id=chat.id, message_id=int(drop_message_id))
+        except Exception:
+            import logging
+            logging.getLogger(__name__).warning(
+                "Could not delete captured card drop message %s in chat %s",
+                drop_message_id, chat.id, exc_info=True,
+            )
     await _animate_successful_catch(message)
     rarity = str(actual_card.get("rarity", "Common"))
+    card_id_text = escape(str(actual_card.get("card_id") or actual_card.get("id") or "Unknown"))
     rarity_icons = {
         "Common": "🍃", "Uncommon": "🌿", "Rare": "💠", "Epic": "✨",
         "Legendary": "🏆", "Mythic": "🔥", "Divine": "⚜️",
@@ -638,6 +659,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         "      🎉 <b>CARD CAPTURED</b>\n"
         "╰━━━━━━━━━━━━━━━━━━╯\n\n"
         f"🌸 <b>{escape(str(actual_card.get('name', 'Unknown')))}</b>\n"
+        f"🆔 <b>Card ID:</b> <code>{card_id_text}</code>\n"
         f"📺 <i>{anime}</i>\n"
         f"{rarity_icon} <b>{escape(rarity.upper())}</b>\n"
         f"👤 <b>Collector:</b> <a href=\"tg://user?id={user.id}\">{escape(user.first_name or 'Collector')}</a>\n\n"
