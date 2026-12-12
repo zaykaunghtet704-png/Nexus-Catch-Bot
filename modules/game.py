@@ -484,6 +484,7 @@ async def _animate_successful_catch(message) -> None:
         "\u2003🖕",
         "🖕\u2003",
         "\u2003🖕",
+        "🖕\u2003",
     ]
     animation = None
     try:
