@@ -484,20 +484,14 @@ async def _animate_successful_catch(message) -> None:
         "\u2003🖕",
         "🖕\u2003",
         "\u2003🖕",
-        "🖕\u2003",
-        "\u2003🖕",
-        "🖕\u2003",
-        "\u2003🖕",
-        "🖕\u2003",
-        "\u2003🖕",
     ]
     animation = None
     try:
         animation = await message.reply_text(frames[0])
         for frame in frames[1:]:
-            await asyncio.sleep(0.24)
+            await asyncio.sleep(0.20)
             await animation.edit_text(frame)
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(0.1)
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Nexus catch emoji animation playback failed")
