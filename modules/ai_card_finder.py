@@ -341,9 +341,12 @@ async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         if _duplicate(candidate["name"], candidate["anime"]):
             await _edit_result_message(query, "⚠️ ဒီ Card က Database ထဲမှာ ရှိပြီးသားပါ။")
             return
-        channel_id = int(CHARA_CHANNEL_ID)
+        try:
+            channel_id = int(CHARA_CHANNEL_ID or 0)
+        except (TypeError, ValueError):
+            channel_id = 0
         if not channel_id:
-            await query.edit_message_caption(caption="❌ CHARA_CHANNEL_ID မသတ်မှတ်ရသေးပါ။")
+            await _edit_result_message(query, "❌ CHARA_CHANNEL_ID မသတ်မှတ်ရသေးပါ။")
             return
         try:
             async with aiohttp.ClientSession(timeout=REQUEST_TIMEOUT) as session:
