@@ -118,6 +118,18 @@ def _candidate_text(candidate: dict, index: int, total: int) -> str:
     )
 
 
+async def _edit_result_message(query, text: str, keyboard=None):
+    """Edit either a photo caption or a plain text fallback message."""
+    message = query.message
+    if message and (message.photo or message.animation or message.video or message.document):
+        return await query.edit_message_caption(
+            caption=text, parse_mode=ParseMode.HTML, reply_markup=keyboard
+        )
+    return await query.edit_message_text(
+        text=text, parse_mode=ParseMode.HTML, reply_markup=keyboard
+    )
+
+
 def _candidate_keyboard(token: str, index: int, total: int, duplicate: bool):
     row = []
     if index > 0:
@@ -229,7 +241,7 @@ async def _show_candidate(query, pending: dict, index: int):
                             return
         except Exception:
             logger.exception("Could not download Jikan character image")
-    await query.edit_message_text(text, parse_mode=ParseMode.HTML, reply_markup=keyboard)
+    await _edit_result_message(query, text, keyboard)
 
 
 async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -327,7 +339,7 @@ async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
         candidate = candidates[index]
         if _duplicate(candidate["name"], candidate["anime"]):
-            await query.edit_message_caption(caption="⚠️ ဒီ Card က Database ထဲမှာ ရှိပြီးသားပါ။")
+            await _edit_result_message(query, "⚠️ ဒီ Card က Database ထဲမှာ ရှိပြီးသားပါ။")
             return
         channel_id = int(CHARA_CHANNEL_ID)
         if not channel_id:
@@ -380,8 +392,9 @@ async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYP
                 raise
             candidates[index]["added"] = True
             pending_col.update_one({"token": token}, {"$set": {"candidates": candidates}})
-            await query.edit_message_caption(
-                caption=(
+            await _edit_result_message(
+                query,
+                (
                     "✅ <b>CARD ADDED SUCCESSFULLY</b>\n\n"
                     f"🆔 ID: <code>{card_id}</code>\n"
                     f"👤 Name: <b>{escape(candidate['name'])}</b>\n"
@@ -389,7 +402,8 @@ async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYP
                     f"💎 Rarity: {escape(card_data['rarity'])}\n\n"
                     "📢 Channel နဲ့ Database ထဲ ထည့်ပြီးပါပြီ။"
                 ),
-                parse_mode=ParseMode.HTML, reply_markup=None,
+                ),
+                keyboard=None,
             )
         except Exception:
             logger.exception("AI Card Finder could not add card")
@@ -400,7 +414,7 @@ async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         token = parts[2]
         pending_col.delete_one({"token": token, "owner_id": OWNER_ID})
         try:
-            await query.edit_message_caption(caption="✖ Card Finder ရှာဖွေမှု ပိတ်လိုက်ပါပြီ။", reply_markup=None)
+            await _edit_result_message(query, "✖ Card Finder ရှာဖွေမှု ပိတ်လိုက်ပါပြီ။")
         except Exception:
             await query.edit_message_text("✖ Card Finder ရှာဖွေမှု ပိတ်လိုက်ပါပြီ။", reply_markup=None)
 
