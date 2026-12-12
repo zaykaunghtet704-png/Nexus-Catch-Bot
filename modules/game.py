@@ -475,8 +475,18 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 async def _animate_successful_catch(message) -> None:
-    """Show only 🖕 and move it side-to-side once."""
+    """Show only 🖕, shaking left and right for a few seconds."""
     frames = [
+        "\u2003🖕",
+        "🖕\u2003",
+        "\u2003🖕",
+        "🖕\u2003",
+        "\u2003🖕",
+        "🖕\u2003",
+        "\u2003🖕",
+        "🖕\u2003",
+        "\u2003🖕",
+        "🖕\u2003",
         "\u2003🖕",
         "🖕\u2003",
         "\u2003🖕",
@@ -485,12 +495,12 @@ async def _animate_successful_catch(message) -> None:
     try:
         animation = await message.reply_text(frames[0])
         for frame in frames[1:]:
-            await asyncio.sleep(0.18)
+            await asyncio.sleep(0.24)
             await animation.edit_text(frame)
-        await asyncio.sleep(0.15)
+        await asyncio.sleep(0.2)
     except Exception:
         import logging
-        logging.getLogger(__name__).exception("Nexus catch animation playback failed")
+        logging.getLogger(__name__).exception("Nexus catch emoji animation playback failed")
     finally:
         if animation is not None:
             try:
@@ -618,36 +628,6 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         await message.reply_text(error_message, parse_mode=ParseMode.HTML)
         return
     SPAWNED_CARDS.pop(chat.id, None)
-    try:
-        portal_setting = db["bot_settings"].find_one({"key": "magic_portal_image"}) or {}
-        animation_file_id = portal_setting.get("animation_file_id")
-        portal_file_id = portal_setting.get("file_id")
-        if animation_file_id:
-            portal_message = await message.reply_animation(
-                animation=animation_file_id,
-                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
-                parse_mode=ParseMode.HTML,
-            )
-            # Keep the animated Magic Portal in the chat after the catch.
-        elif portal_file_id:
-            # Still image fallback for older saved portal images.
-            portal_telegram_file = await context.bot.get_file(portal_file_id)
-            portal_bytes = bytes(await portal_telegram_file.download_as_bytearray())
-            with Image.open(io.BytesIO(portal_bytes)) as source_image:
-                portal_image = ImageOps.exif_transpose(source_image).convert("RGB")
-                portal_buffer = io.BytesIO()
-                portal_image.save(portal_buffer, format="JPEG", quality=92)
-                portal_buffer.seek(0)
-            portal_message = await message.reply_photo(
-                photo=InputFile(portal_buffer, filename="magic_portal.jpg"),
-                caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
-                parse_mode=ParseMode.HTML,
-            )
-            await asyncio.sleep(1.5)
-            await portal_message.delete()
-    except Exception:
-        import logging
-        logging.getLogger(__name__).exception("Magic Portal preview could not be displayed")
     await _animate_successful_catch(message)
     rarity = str(actual_card.get("rarity", "Common"))
     rarity_icons = {
