@@ -475,22 +475,19 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 async def _animate_successful_catch(message) -> None:
-    """Show a short floating middle-finger emoji animation, then remove it."""
+    """Show only 🖕 and move it side-to-side once."""
     frames = [
-        "✨ <code>              </code> ✨\n          🖕\n   ｡ﾟ･ ｡ﾟ･ ｡ﾟ･",
-        "💫 <code>         </code> 💫\n       🖕\n      ✦ ｡ﾟ･ ✦",
-        "✨ <code>    </code> ✨\n    🖕\n  ･ﾟ｡ ✧ ･ﾟ｡",
-        "💫 <code>       </code> 💫\n        🖕\n    ✦ ｡ﾟ･ ✦",
-        "✨ <code>            </code> ✨\n             🖕\n  ｡ﾟ･ ｡ﾟ･ ｡ﾟ･",
-        "🌀 <b>F L O A T I N G  V I B E</b> 🌀\n          🖕\n     ✧･ﾟ: *✧･ﾟ:*",
+        "\u2003🖕",
+        "🖕\u2003",
+        "\u2003🖕",
     ]
     animation = None
     try:
-        animation = await message.reply_text(frames[0], parse_mode=ParseMode.HTML)
+        animation = await message.reply_text(frames[0])
         for frame in frames[1:]:
-            await asyncio.sleep(0.22)
-            await animation.edit_text(frame, parse_mode=ParseMode.HTML)
-        await asyncio.sleep(0.18)
+            await asyncio.sleep(0.18)
+            await animation.edit_text(frame)
+        await asyncio.sleep(0.15)
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Nexus catch animation playback failed")
@@ -500,7 +497,7 @@ async def _animate_successful_catch(message) -> None:
                 await animation.delete()
             except Exception:
                 import logging
-                logging.getLogger(__name__).warning("Could not delete Nexus catch animation message", exc_info=True)
+                logging.getLogger(__name__).warning("Could not delete Nexus catch emoji message", exc_info=True)
 
 
 async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forced_name: str | None = None) -> None:
@@ -631,8 +628,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
                 caption="🌀 <b>MAGIC PORTAL OPENING...</b>\n\n✦ A new card is emerging ✦",
                 parse_mode=ParseMode.HTML,
             )
-            await asyncio.sleep(1.5)
-            await portal_message.delete()
+            # Keep the animated Magic Portal in the chat after the catch.
         elif portal_file_id:
             # Still image fallback for older saved portal images.
             portal_telegram_file = await context.bot.get_file(portal_file_id)
