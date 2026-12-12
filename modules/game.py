@@ -475,16 +475,16 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
 
 
 async def _animate_successful_catch(message) -> None:
-    """Show only 🖕, shaking left and right for a few seconds."""
+    """Show only 🎐, shaking left and right for a few seconds."""
     frames = [
-        "\u2003🖕",
-        "🖕\u2003",
-        "\u2003🖕",
-        "🖕\u2003",
-        "\u2003🖕",
-        "🖕\u2003",
-        "\u2003🖕",
-        "🖕\u2003",
+        "\u2003🎐",
+        "🎐\u2003",
+        "\u2003🎐",
+        "🎐\u2003",
+        "\u2003🎐",
+        "🎐\u2003",
+        "\u2003🎐",
+        "🎐\u2003",
     ]
     animation = None
     try:
