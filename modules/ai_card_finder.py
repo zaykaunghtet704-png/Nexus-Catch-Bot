@@ -402,7 +402,6 @@ async def card_finder_callback(update: Update, context: ContextTypes.DEFAULT_TYP
                     f"💎 Rarity: {escape(card_data['rarity'])}\n\n"
                     "📢 Channel နဲ့ Database ထဲ ထည့်ပြီးပါပြီ။"
                 ),
-                ),
                 keyboard=None,
             )
         except Exception:
