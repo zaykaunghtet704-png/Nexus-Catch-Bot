@@ -242,14 +242,23 @@ async def add_card_command(
 
     source_message = msg.reply_to_message
     photo_id = None
+    video_id = None
     if source_message and source_message.photo:
         photo_id = source_message.photo[-1].file_id
-    elif source_message and source_message.document and (
-        source_message.document.mime_type or ""
-    ).startswith("image/"):
-        photo_id = source_message.document.file_id
+    elif source_message and source_message.video:
+        video_id = source_message.video.file_id
+    elif source_message and source_message.document:
+        mime = source_message.document.mime_type or ""
+        if mime.startswith("image/"):
+            photo_id = source_message.document.file_id
+        elif mime.startswith("video/"):
+            video_id = source_message.document.file_id
     elif msg.photo:
         photo_id = msg.photo[-1].file_id
+    elif msg.video:
+        video_id = msg.video.file_id
+    media_type = "video" if video_id else "photo"
+    media_id = video_id or photo_id
 
     usage = (
         "🎴 <b>Card ထည့်နည်း</b>\n\n"
@@ -263,7 +272,7 @@ async def add_card_command(
         "Transcendent, Premium Edition"
     )
 
-    if not photo_id:
+    if not media_id:
         await msg.reply_text(usage, parse_mode=ParseMode.HTML)
         return
 
@@ -328,12 +337,22 @@ async def add_card_command(
         )
 
         # Publish first; if database insert fails, remove the channel post.
-        channel_message = await context.bot.send_photo(
-            chat_id=channel_id,
-            photo=photo_id,
-            caption=caption,
-            parse_mode=ParseMode.HTML,
-        )
+        if media_type == "video":
+            channel_message = await context.bot.send_video(
+                chat_id=channel_id,
+                video=video_id,
+                caption=caption,
+                parse_mode=ParseMode.HTML,
+            )
+            published_media = channel_message.video
+        else:
+            channel_message = await context.bot.send_photo(
+                chat_id=channel_id,
+                photo=photo_id,
+                caption=caption,
+                parse_mode=ParseMode.HTML,
+            )
+            published_media = channel_message.photo[-1] if channel_message.photo else None
 
         card_data = {
             "card_id": card_id,
@@ -343,14 +362,10 @@ async def add_card_command(
             "rarity": rarity,
             "img_url": photo_id,
             "image_url": photo_id,
-            "telegram_file_id": (
-                channel_message.photo[-1].file_id
-                if channel_message.photo else photo_id
-            ),
-            "telegram_file_unique_id": (
-                channel_message.photo[-1].file_unique_id
-                if channel_message.photo else ""
-            ),
+            "media_type": media_type,
+            "video_file_id": video_id,
+            "telegram_file_id": published_media.file_id if published_media else media_id,
+            "telegram_file_unique_id": published_media.file_unique_id if published_media else "",
             "channel_message_id": channel_message.message_id,
             "message_id": channel_message.message_id,
             "created_at": datetime.utcnow(),
@@ -373,7 +388,8 @@ async def add_card_command(
             f"🆔 ID: <code>{safe_html(card_id)}</code>\n"
             f"🎴 Name: <b>{safe_html(card_name)}</b>\n"
             f"📺 Anime: {safe_html(anime)}\n"
-            f"💎 Rarity: {safe_html(rarity)}\n\n"
+            f"💎 Rarity: {safe_html(rarity)}\n"
+            f"📁 Media: <b>{media_type.title()}</b>\n\n"
             "📢 Character Channel ပေါ်သို့လည်း တင်ပြီးပါပြီ။",
             parse_mode=ParseMode.HTML,
         )
@@ -459,9 +475,21 @@ async def card_info_command(
         f"💎 Rarity: {safe_html(card.get('rarity'))}"
     )
 
+    media_type = str(card.get("media_type", "photo")).lower()
+    video_file_id = card.get("video_file_id")
     image = card.get("img_url") or card.get("image")
 
-    if image:
+    if media_type == "video" and video_file_id:
+        try:
+            await get_message(update).reply_video(
+                video=video_file_id,
+                caption=text,
+                parse_mode=ParseMode.HTML,
+            )
+            return
+        except Exception:
+            logger.exception("Card video send failed")
+    elif image:
         try:
             await get_message(update).reply_photo(
                 photo=image,
