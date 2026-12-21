@@ -27,6 +27,7 @@ PITY_LIMIT = 50
 COIN_RATES = {
     "common": 40, "uncommon": 20, "rare": 15, "epic": 10,
     "legendary": 6, "mythic": 3, "ancient": 2, "divine": 1.5,
+    "celestial": 1.2, "eternal": 1, "ultimate": 0.8,
     "immortal": 1, "cosmic": 0.7, "primordial": 0.4,
     "omnipotent": 0.2, "transcendent": 0.2, "premium edition": 0.5,
     "supreme": 0.5, "crossverse": 0.5, "cataphract": 0.5,
@@ -34,6 +35,7 @@ COIN_RATES = {
 GEM_RATES = {
     "common": 15, "uncommon": 12, "rare": 18, "epic": 18,
     "legendary": 12, "mythic": 8, "ancient": 5, "divine": 4,
+    "celestial": 3, "eternal": 2.5, "ultimate": 2,
     "immortal": 2.5, "cosmic": 1.5, "primordial": 1,
     "omnipotent": 0.6, "transcendent": 0.5, "premium edition": 1,
     "supreme": 1, "crossverse": 0.7, "cataphract": 0.7,
@@ -70,12 +72,13 @@ def _set_pool_rate(pool: str, rarity: str, value: float) -> None:
 HIGH_RARITY = {
     "legendary", "mythic", "ancient", "divine", "immortal", "cosmic",
     "primordial", "omnipotent", "transcendent", "premium edition",
-    "supreme", "crossverse", "cataphract",
+    "supreme", "crossverse", "cataphract", "celestial", "eternal", "ultimate",
 }
 RARITY_EMOJI = {
     "common": "⚪", "uncommon": "🟢", "rare": "🔵", "epic": "🟣",
     "legendary": "🟡", "mythic": "🔴", "ancient": "🟠",
-    "divine": "🔮", "immortal": "👑", "cosmic": "🌌",
+    "divine": "🔮", "celestial": "🌌", "eternal": "♾️", "ultimate": "⚡",
+    "immortal": "👑", "cosmic": "🌌",
     "primordial": "🔱", "omnipotent": "👁️", "transcendent": "♾️",
     "premium edition": "💎", "supreme": "👑", "crossverse": "💠",
     "cataphract": "⚔️",
@@ -104,7 +107,7 @@ def _pool_choice(pool, pity_due=False):
             return random.choice(groups[rarity]), True
         # If no high-tier card exists yet, guarantee the best available tier.
         rarity_order = ["common", "uncommon", "rare", "epic", "legendary", "mythic",
-                        "ancient", "divine", "immortal", "cosmic", "primordial",
+                        "ancient", "divine", "celestial", "eternal", "ultimate", "immortal", "cosmic", "primordial",
                         "omnipotent", "supreme", "transcendent", "premium edition",
                         "crossverse", "cataphract"]
         rarity = max(groups, key=lambda r: rarity_order.index(r) if r in rarity_order else -1)
