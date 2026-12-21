@@ -189,7 +189,7 @@ async def force_join_middleware(update: Update, context: ContextTypes.DEFAULT_TY
     # Force Join applies ONLY when the user runs Nexus /maybe.
     # All other commands (/harem, /collection, /profile, /start, etc.)
     # and ordinary group messages must pass through without a membership prompt.
-    command_match = re.match(r"^/([a-z0-9_]+)(?:@\\w+)?(?:\\s|$)", message_text, re.IGNORECASE)
+    command_match = re.match(r"^/([a-z0-9_]+)(?:@\w+)?(?:\s|$)", message_text, re.IGNORECASE)
     if not command_match or command_match.group(1).lower() != "maybe":
         return
 
