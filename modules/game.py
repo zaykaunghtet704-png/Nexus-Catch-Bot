@@ -280,11 +280,23 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         "<code>/maybe Character Name</code>"
     )
     try:
+        media_type = str(spawned_card.get("media_type") or "photo").lower()
+        video_file_id = spawned_card.get("video_file_id")
         image_url = spawned_card.get("img_url") or spawned_card.get("image")
-        if image_url:
-            sent_message = await context.bot.send_photo(chat_id=chat_id, photo=image_url, caption=caption, parse_mode=ParseMode.HTML)
+        if media_type == "video" and video_file_id:
+            sent_message = await context.bot.send_video(
+                chat_id=chat_id, video=video_file_id,
+                caption=caption, parse_mode=ParseMode.HTML,
+            )
+        elif image_url:
+            sent_message = await context.bot.send_photo(
+                chat_id=chat_id, photo=image_url,
+                caption=caption, parse_mode=ParseMode.HTML,
+            )
         else:
-            sent_message = await context.bot.send_message(chat_id=chat_id, text=caption, parse_mode=ParseMode.HTML)
+            sent_message = await context.bot.send_message(
+                chat_id=chat_id, text=caption, parse_mode=ParseMode.HTML,
+            )
         chats_col.update_one(
             {"chat_id": chat_id},
             {"$set": {"active_drop_message_id": sent_message.message_id}},
@@ -294,8 +306,16 @@ async def message_counter(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
             {"$set": {
                 "chat_id": chat_id, "message_id": sent_message.message_id,
                 "card_id": str(spawned_card.get("card_id") or spawned_card.get("id") or ""),
-                "telegram_file_id": (sent_message.photo[-1].file_id if sent_message.photo else ""),
-                "telegram_file_unique_id": (sent_message.photo[-1].file_unique_id if sent_message.photo else ""),
+                "telegram_file_id": (
+                    sent_message.photo[-1].file_id if sent_message.photo
+                    else (sent_message.video.file_id if sent_message.video else "")
+                ),
+                "telegram_file_unique_id": (
+                    sent_message.photo[-1].file_unique_id if sent_message.photo
+                    else (sent_message.video.file_unique_id if sent_message.video else "")
+                ),
+                "media_type": media_type,
+                "video_file_id": video_file_id or "",
                 "card": spawned_card,
             }},
             upsert=True,
@@ -606,6 +626,8 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
                         "anime": actual_card.get("anime"), "rarity": actual_card.get("rarity"),
                         "edition": actual_card.get("edition", "Normal"),
                         "img_url": actual_card.get("img_url") or actual_card.get("image"),
+                        "media_type": str(actual_card.get("media_type") or "photo").lower(),
+                        "video_file_id": actual_card.get("video_file_id") or "",
                         "chat_id": chat.id if chat.type != "private" else None,
                         "obtained_at": now.isoformat(), "source": "catch",
                     })
