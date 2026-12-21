@@ -1,4 +1,5 @@
 import os
+import re
 import sqlite3
 from datetime import datetime, timezone
 from urllib.parse import urlparse
@@ -185,9 +186,11 @@ async def force_join_middleware(update: Update, context: ContextTypes.DEFAULT_TY
 
     message_text = (update.effective_message.text or "").strip()
 
-    # Force Join applies to slash commands only.
-    # Ordinary group messages must pass through without a membership prompt.
-    if not message_text.startswith("/"):
+    # Force Join applies ONLY when the user runs Nexus /maybe.
+    # All other commands (/harem, /collection, /profile, /start, etc.)
+    # and ordinary group messages must pass through without a membership prompt.
+    command_match = re.match(r"^/([a-z0-9_]+)(?:@\\w+)?(?:\\s|$)", message_text, re.IGNORECASE)
+    if not command_match or command_match.group(1).lower() != "maybe":
         return
 
     if update.effective_user.id in ADMIN_IDS:
