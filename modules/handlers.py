@@ -166,7 +166,7 @@ async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🎬 <b>{anime}</b>\n"
         f"🌸 <b>{cid}: {name}</b>\n"
         f"💠 <b>RARITY:</b> {rarity}\n\n"
-        f"💰 <b>ESTIMATED VALUE:</b> 280 ~ 500 Coins\n"
+
         f"🌍 <b>GLOBAL CATCHES:</b> {global_caught}\n\n"
         f"🏆 <b>TOP 10 COLLECTORS</b>\n"
         f"{top_str}"
