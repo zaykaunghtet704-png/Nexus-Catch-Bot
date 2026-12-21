@@ -138,6 +138,8 @@ async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     anime = escape(card.get("anime", "Unknown"))
     rarity = escape(str(card.get("rarity", "Common")))
     img_url = card.get("img_url") or card.get("image")
+    media_type = str(card.get("media_type", "photo")).lower()
+    video_file_id = card.get("video_file_id")
 
     global_caught = inventory_col.count_documents({"$or": [{"card_id": cid}, {"id": cid}]})
 
@@ -172,9 +174,23 @@ async def check_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"{top_str}"
     )
 
-    if img_url:
+    if media_type == "video" and video_file_id:
         try:
-            await update.message.reply_photo(photo=img_url, caption=caption, parse_mode=ParseMode.HTML)
+            await update.message.reply_video(
+                video=video_file_id,
+                caption=caption,
+                parse_mode=ParseMode.HTML,
+            )
+            return
+        except Exception:
+            pass
+    elif img_url:
+        try:
+            await update.message.reply_photo(
+                photo=img_url,
+                caption=caption,
+                parse_mode=ParseMode.HTML,
+            )
             return
         except Exception:
             pass
