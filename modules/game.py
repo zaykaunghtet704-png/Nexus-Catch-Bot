@@ -374,13 +374,10 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     chat = update.effective_chat
     message = update.effective_message
     if not chat or chat.type not in ("group", "supergroup") or not message:
-        if message:
-            await message.reply_text("❌ /w ကို Nexus Bot က Card ပုံ Drop လုပ်ထားတဲ့ Group ထဲမှာ အသုံးပြုပါ။")
         return
 
     replied = message.reply_to_message
     if not replied:
-        await message.reply_text("❌ Nexus Bot က Drop လုပ်ထားတဲ့ Card ပုံကို Reply လုပ်ပြီး /w ရိုက်ပါ။")
         return
     # ပထမဦးစွာ Drop message မှ သိမ်းထားသော Card ကိုရှာပါ။
     try:
@@ -424,17 +421,13 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
                 logging.getLogger(__name__).exception("Could not match replied photo against card database")
 
     if not card:
-        await message.reply_text(
-            "❌ ဒီပုံကို Card Database နဲ့ မတိုက်စစ်နိုင်သေးပါ။ "
-            "အသစ်တင်ထားတဲ့ Card ပုံ သို့မဟုတ် Nexus Bot က Drop လုပ်ထားတဲ့ပုံကို Reply လုပ်ပါ။"
-        )
+        # /w ကို Nexus Card မဟုတ်သော ပုံများတွင် အသုံးပြုပါက တိတ်တဆိတ် ကျော်ပါ။
         return
 
     drop = drop or {}
     name = str(card.get("name") or "").strip()
     card_id = str(drop.get("card_id") or card.get("card_id") or card.get("id") or "").strip()
     if not name:
-        await message.reply_text("❌ ဒီ Card ရဲ့ နာမည်ကို Database ထဲမှာ မတွေ့ပါ။")
         return
 
     keyboard = InlineKeyboardMarkup([
@@ -444,13 +437,32 @@ async def card_name_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         ],
         [InlineKeyboardButton("⚡ ဖမ်းမယ်", callback_data=f"ncatch:{card_id}")],
     ])
-    await message.reply_text(
+    name_message = await message.reply_text(
         f"🎴 <b>NEXUS CARD NAME</b>\n\n"
         f"<code>{escape(name)}</code>\n\n"
         f"ဖမ်းရန်: <code>/maybe {escape(name)}</code>",
         parse_mode=ParseMode.HTML,
         reply_markup=keyboard,
     )
+    # ဖမ်းယူပြီးချိန်တွင် /w command နှင့် ၎င်း၏အဖြေကို အလိုအလျောက်ဖျက်နိုင်ရန်
+    # Drop message record နှင့် ဆက်စပ် ID များကို သိမ်းထားသည်။
+    try:
+        card_drops_col.update_one(
+            {"chat_id": chat.id, "message_id": replied.message_id},
+            {"$setOnInsert": {
+                "chat_id": chat.id,
+                "message_id": replied.message_id,
+                "card_id": card_id,
+                "card": card,
+            }, "$addToSet": {
+                "name_message_ids": name_message.message_id,
+                "name_command_message_ids": message.message_id,
+            }},
+            upsert=True,
+        )
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception("Could not track /w messages for cleanup")
 
 
 async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -635,14 +647,24 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
         return
     SPAWNED_CARDS.pop(chat.id, None)
     if drop_message_id:
-        try:
-            await context.bot.delete_message(chat_id=chat.id, message_id=int(drop_message_id))
-        except Exception:
-            import logging
-            logging.getLogger(__name__).warning(
-                "Could not delete captured card drop message %s in chat %s",
-                drop_message_id, chat.id, exc_info=True,
-            )
+        # ဖမ်းမိသော Drop ပုံ/video၊ /w နာမည်ဖော်စာနှင့် /w command များကို ဖျက်ပါ။
+        drop_record = card_drops_col.find_one(
+            {"chat_id": chat.id, "message_id": int(drop_message_id)}
+        ) or {}
+        cleanup_ids = [drop_message_id]
+        cleanup_ids.extend(drop_record.get("name_message_ids") or [])
+        cleanup_ids.extend(drop_record.get("name_command_message_ids") or [])
+        for cleanup_id in dict.fromkeys(cleanup_ids):
+            try:
+                await context.bot.delete_message(
+                    chat_id=chat.id, message_id=int(cleanup_id)
+                )
+            except Exception:
+                import logging
+                logging.getLogger(__name__).warning(
+                    "Could not delete caught-card message %s in chat %s",
+                    cleanup_id, chat.id, exc_info=True,
+                )
     await _animate_successful_catch(message)
     rarity = str(actual_card.get("rarity", "Common"))
     card_id_text = escape(str(actual_card.get("card_id") or actual_card.get("id") or "Unknown"))
