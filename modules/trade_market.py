@@ -129,6 +129,8 @@ async def sell_command(
                 "rarity": item.get("rarity", "Common"),
                 "edition": item.get("edition", "Normal"),
                 "img_url": item.get("img_url"),
+                "media_type": item.get("media_type", "photo"),
+                "video_file_id": item.get("video_file_id"),
                 "price": price,
                 "listed_at": datetime.now(timezone.utc).isoformat(),
             }
@@ -379,6 +381,8 @@ async def buy_command(
                 "rarity": listing.get("rarity", "Common"),
                 "edition": listing.get("edition", "Normal"),
                 "img_url": listing.get("img_url") or listing.get("image"),
+                "media_type": listing.get("media_type", "photo"),
+                "video_file_id": listing.get("video_file_id"),
                 "obtained_at": datetime.now(timezone.utc).isoformat(),
                 "source": "market",
             })

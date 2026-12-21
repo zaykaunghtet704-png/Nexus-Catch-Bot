@@ -193,6 +193,8 @@ async def _draw(update: Update, context: ContextTypes.DEFAULT_TYPE, pool: str):
                             "rarity": selected.get("rarity", "Common"),
                             "edition": selected.get("edition", "Normal"),
                             "img_url": selected.get("img_url") or selected.get("image"),
+                            "media_type": selected.get("media_type", "photo"),
+                            "video_file_id": selected.get("video_file_id"),
                             "obtained_at": datetime.now(timezone.utc).isoformat(),
                             "source": f"{pool}_gacha",
                         })
@@ -257,9 +259,23 @@ async def _draw(update: Update, context: ContextTypes.DEFAULT_TYPE, pool: str):
         "🎴 Card ကို သင့် Harem ထဲသို့ ထည့်ပြီးပါပြီ။"
     )
     image_url = selected.get("img_url") or selected.get("image")
+    video_file_id = selected.get("video_file_id")
+    media_type = str(selected.get("media_type", "photo")).lower()
     try:
-        if image_url:
-            await msg.reply_photo(photo=image_url, caption=result_text, parse_mode=ParseMode.HTML)
+        if media_type == "video" and video_file_id:
+            await msg.reply_video(
+                video=video_file_id,
+                caption=result_text,
+                parse_mode=ParseMode.HTML,
+            )
+            if animation:
+                await animation.delete()
+        elif image_url:
+            await msg.reply_photo(
+                photo=image_url,
+                caption=result_text,
+                parse_mode=ParseMode.HTML,
+            )
             if animation:
                 await animation.delete()
         elif animation:
