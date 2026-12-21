@@ -13,6 +13,7 @@ from telegram.constants import ParseMode
 from telegram.ext import ContextTypes, CommandHandler, MessageHandler, CallbackQueryHandler, filters
 
 from database import atomic, cards_col, inventory_col, users_col, chats_col, db
+from modules.force_join import check_must_join, ADMIN_IDS
 
 try:
     from config import OWNER_ID
@@ -505,12 +506,27 @@ async def catch_button_callback(update: Update, context: ContextTypes.DEFAULT_TY
         active_card = SPAWNED_CARDS.get(chat.id)
     active_id = str((active_card or {}).get("card_id") or (active_card or {}).get("id") or "")
     if not active_card or not requested_id or requested_id != active_id:
-        await query.message.reply_text("❌ ဒီ Card ကို ဖမ်းယူလို့ မရတော့ပါ။ Card အသစ် Drop ဖြစ်နေပါက အဲဒီပုံကို Reply လုပ်ပြီး /w ပြန်ရိုက်ပါ။")
+        await context.bot.send_message(chat_id=chat.id, text="❌ ဒီ Card ကို ဖမ်းယူလို့ မရတော့ပါ။ Card အသစ် Drop ဖြစ်နေပါက အဲဒီပုံကို Reply လုပ်ပြီး /w ပြန်ရိုက်ပါ။")
         return
+    # Callback buttons bypass the /maybe message middleware, so enforce the
+    # same Force Join rule before allowing a one-tap catch.
+    if update.effective_user and update.effective_user.id not in ADMIN_IDS:
+        if not await check_must_join(update, context):
+            return
     await catch_command(update, context, forced_name=str(active_card.get("name") or ""))
 
 
-async def _animate_successful_catch(message) -> None:
+async def _send_catch_message(update, context, text, **kwargs):
+    """Send catch feedback without replying to a /w message that gets deleted."""
+    if update.callback_query:
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id, text=text, **kwargs
+        )
+    else:
+        await update.effective_message.reply_text(text, **kwargs)
+
+
+async def _animate_successful_catch(bot, chat_id) -> None:
     """Show only 🎐, shaking left and right for a few seconds."""
     frames = [
         "\u2003🎐",
@@ -524,7 +540,7 @@ async def _animate_successful_catch(message) -> None:
     ]
     animation = None
     try:
-        animation = await message.reply_text(frames[0])
+        animation = await bot.send_message(chat_id=chat_id, text=frames[0])
         for frame in frames[1:]:
             await asyncio.sleep(0.20)
             await animation.edit_text(frame)
@@ -609,17 +625,9 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
                         users_col.update_one({"user_id": user.id}, {"$unset": {"catch_verification": ""}})
 
                 if not error_message:
-                    if chat_doc:
-                        drop_message_id = chat_doc.get("active_drop_message_id")
-                        chats_col.update_one(
-                            {"_id": chat_doc["_id"]},
-                            {"$set": {
-                                "active_card": None,
-                                "active_drop_message_id": None,
-                                "last_caught_by": user.id,
-                                "last_caught_at": now.isoformat(),
-                            }},
-                        )
+                    # Persist the card in inventory BEFORE clearing the active drop.
+                    # Both operations remain inside atomic(), so a failed insert leaves
+                    # the active card available for another attempt.
                     card_id = actual_card.get("card_id") or actual_card.get("id")
                     inventory_col.insert_one({
                         "user_id": user.id, "card_id": card_id, "name": actual_card.get("name"),
@@ -631,6 +639,17 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
                         "chat_id": chat.id if chat.type != "private" else None,
                         "obtained_at": now.isoformat(), "source": "catch",
                     })
+                    if chat_doc:
+                        drop_message_id = chat_doc.get("active_drop_message_id")
+                        chats_col.update_one(
+                            {"_id": chat_doc["_id"]},
+                            {"$set": {
+                                "active_card": None,
+                                "active_drop_message_id": None,
+                                "last_caught_by": user.id,
+                                "last_caught_at": now.isoformat(),
+                            }},
+                        )
                     account = users_col.find_one({"user_id": user.id}) or {}
                     wallet_field = "coins" if "coins" in account else "balance"
                     booster_until = _parse_time(account.get("booster_until"))
@@ -661,11 +680,11 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
     except Exception:
         import logging
         logging.getLogger(__name__).exception("Card catch transaction failed")
-        await message.reply_text("❌ Catch သိမ်းဆည်းရာတွင် Error ဖြစ်နေပါသည်။ Database အပြောင်းအလဲ မပြီးမြောက်ပါ။")
+        await _send_catch_message(update, context, "❌ Catch သိမ်းဆည်းရာတွင် Error ဖြစ်နေပါသည်။ Database အပြောင်းအလဲ မပြီးမြောက်ပါ။")
         return
 
     if error_message:
-        await message.reply_text(error_message, parse_mode=ParseMode.HTML)
+        await _send_catch_message(update, context, error_message, parse_mode=ParseMode.HTML)
         return
     SPAWNED_CARDS.pop(chat.id, None)
     if drop_message_id:
@@ -687,7 +706,7 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
                     "Could not delete caught-card message %s in chat %s",
                     cleanup_id, chat.id, exc_info=True,
                 )
-    await _animate_successful_catch(message)
+    await _animate_successful_catch(context.bot, chat.id)
     rarity = str(actual_card.get("rarity", "Common"))
     card_id_text = escape(str(actual_card.get("card_id") or actual_card.get("id") or "Unknown"))
     rarity_icons = {
@@ -698,7 +717,8 @@ async def catch_command(update: Update, context: ContextTypes.DEFAULT_TYPE, forc
     }
     rarity_icon = rarity_icons.get(rarity, "🎴")
     anime = escape(str(actual_card.get("anime", "Unknown")))
-    await message.reply_text(
+    await _send_catch_message(
+        update, context,
         "╭━━━ ✦ <b>NEXUS</b> ✦ ━━━╮\n"
         "      🎉 <b>CARD CAPTURED</b>\n"
         "╰━━━━━━━━━━━━━━━━━━╯\n\n"
