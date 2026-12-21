@@ -41,8 +41,7 @@ HELP_CATEGORIES = {
 HELP_DETAILS = {
     "start": ("Bot ကို စတင်အသုံးပြုရန်။", "/start", "Bot မိတ်ဆက်စာနှင့် Help/Shop ခလုတ်များကို ပြပေးသည်။"),
     "help": ("Nexus Bot ရဲ့ အသုံးပြုနည်းအားလုံးကို ကြည့်ရန်။", "/help", "အုပ်စုလိုက် Command များကို ရွေးပြီး တစ်ခုချင်းစီရဲ့ ရှင်းလင်းချက်ကို ဖတ်နိုင်သည်။"),
-    "profile": ("မိမိ သို့မဟုတ် Reply လုပ်ထားသူရဲ့ Profile ကို ကြည့်ရန်။", "/profile
-/profile (သူ့စာကို Reply လုပ်ပြီး)", "Coins၊ Gems၊ XP၊ Level၊ Collection အရေအတွက်နဲ့ Ranking ကို ပြပေးသည်။"),
+    "profile": ("မိမိ သို့မဟုတ် Reply လုပ်ထားသူရဲ့ Profile ကို ကြည့်ရန်။", "/profile\n/profile (သူ့စာကို Reply လုပ်ပြီး)", "Coins၊ Gems၊ XP၊ Level၊ Collection အရေအတွက်နဲ့ Ranking ကို ပြပေးသည်။"),
     "balance": ("လက်ကျန် Coins နဲ့ Gems ကို ကြည့်ရန်။", "/balance", "မိမိ Wallet လက်ကျန်ကို ပြပေးသည်။"),
     "maybe": ("Group ထဲမှာ လက်ရှိ Drop ဖြစ်နေတဲ့ Card ကို ဖမ်းရန်။", "/maybe Character Name", "Card ပုံမှာပါတဲ့ Character အမည်ကို မှန်ကန်စွာ ရိုက်ထည့်ပါ။ အချို့ Rarity မြင့် Card များတွင် Human Check ဖြေရနိုင်သည်။"),
     "w": ("Reply လုပ်ထားသော Card ပုံ၏ အမည်ကို ရှာရန်။", "Card ပုံကို Reply လုပ်ပြီး /w", "Nexus Bot ရဲ့ Drop ပုံ သို့မဟုတ် Database ထဲက Card ပုံကို စစ်ပြီး အမည်ဖော်ပေးရန် ရည်ရွယ်ထားသည်။"),
@@ -66,8 +65,7 @@ HELP_DETAILS = {
     "shop": ("ပုံမှန် Shop ကို ဖွင့်ရန်။", "/shop", "ရရှိနိုင်သော Item များကို ကြည့်ရှုပြီး ဝယ်ယူရန်။"),
     "economy": ("Economy Menu ကို ကြည့်ရန်။", "/economy", "Mission၊ Event နှင့် Economy ဆိုင်ရာ Menu များကို ကြည့်ရန်။"),
     "limitedshop": ("အချိန်ကန့်သတ်ထားသော Shop ကို ကြည့်ရန်။", "/limitedshop", "Limited-Time Item၊ ဈေးနှုန်းနှင့် Stock ကို ကြည့်ရန်။"),
-    "buyitem": ("Limited Shop မှ Item ဝယ်ရန်။", "/buyitem ITEM_ID coins
-သို့မဟုတ် /buyitem ITEM_ID gems", "သတ်မှတ်ထားသော Currency ဖြင့် Item ဝယ်ယူရန်။"),
+    "buyitem": ("Limited Shop မှ Item ဝယ်ရန်။", "/buyitem ITEM_ID coins\nသို့မဟုတ် /buyitem ITEM_ID gems", "သတ်မှတ်ထားသော Currency ဖြင့် Item ဝယ်ယူရန်။"),
     "cosmetics": ("ကိုယ်ပိုင် Decoration Inventory ကို ကြည့်ရန်။", "/cosmetics", "ပိုင်ဆိုင်ထားသော Frame/Decoration များကို ပြပေးသည်။"),
     "equipframe": ("Profile Frame တပ်ရန်။", "/equipframe ITEM_ID", "Inventory ထဲရှိ Frame ကို Profile တွင် အသုံးပြုရန်။"),
     "decorate": ("ကိုယ်ပိုင် Card ကို Decoration တပ်ရန်။", "/decorate CARD_ID ITEM_ID", "ကိုယ်ပိုင် Inventory ထဲက Card တစ်ခုတွင် Decoration တပ်ရန်။"),
