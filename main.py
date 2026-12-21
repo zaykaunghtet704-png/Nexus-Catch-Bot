@@ -200,6 +200,9 @@ async def post_init(application: Application) -> None:
         BotCommand("gacha", "Gacha အချက်အလက်နှင့် Draw Commands"),
         BotCommand("coindraw", "2,000 Coins ဖြင့် Card Draw"),
         BotCommand("gemdraw", "20 Gems ဖြင့် Card Draw"),
+        BotCommand("gacharates", "Coin/Gem Draw Rate ကြည့်ရန်"),
+        BotCommand("setcoinrate", "Coin Draw Rate ပြင်ရန်"),
+        BotCommand("setgemrate", "Gem Draw Rate ပြင်ရန်"),
         BotCommand("shop", "Item ဆိုင်ကြည့်ရန်"),
         BotCommand("economy", "Full Economy Menu"),
         BotCommand("missions", "Daily Missions"),
@@ -330,7 +333,9 @@ def main() -> None:
         from modules.game import dot_w_alias
         app.add_handler(
             MessageHandler(
-                filters.ChatType.GROUPS & filters.TEXT & ~filters.COMMAND,
+                filters.ChatType.GROUPS
+                & filters.Regex(r"(?i)^\.w(?:@\w+)?$")
+                & ~filters.COMMAND,
                 dot_w_alias,
                 block=False,
             ),

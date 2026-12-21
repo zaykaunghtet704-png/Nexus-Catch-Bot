@@ -12,6 +12,12 @@ from database import atomic, db, users_col, cards_col, inventory_col, lock_query
 
 gacha_pity_col = db["gacha_pity"]
 gacha_history_col = db["gacha_history"]
+gacha_rates_col = db["gacha_rates"]
+
+try:
+    from config import OWNER_ID
+except ImportError:
+    OWNER_ID = 0
 
 COIN_COST = 2000
 GEM_COST = 20
@@ -21,6 +27,7 @@ PITY_LIMIT = 50
 COIN_RATES = {
     "common": 40, "uncommon": 20, "rare": 15, "epic": 10,
     "legendary": 6, "mythic": 3, "ancient": 2, "divine": 1.5,
+    "celestial": 1.2, "eternal": 1, "ultimate": 0.8,
     "immortal": 1, "cosmic": 0.7, "primordial": 0.4,
     "omnipotent": 0.2, "transcendent": 0.2, "premium edition": 0.5,
     "supreme": 0.5, "crossverse": 0.5, "cataphract": 0.5,
@@ -28,19 +35,50 @@ COIN_RATES = {
 GEM_RATES = {
     "common": 15, "uncommon": 12, "rare": 18, "epic": 18,
     "legendary": 12, "mythic": 8, "ancient": 5, "divine": 4,
+    "celestial": 3, "eternal": 2.5, "ultimate": 2,
     "immortal": 2.5, "cosmic": 1.5, "primordial": 1,
     "omnipotent": 0.6, "transcendent": 0.5, "premium edition": 1,
     "supreme": 1, "crossverse": 0.7, "cataphract": 0.7,
 }
+def _default_rates(pool: str) -> dict:
+    return COIN_RATES if pool == "coin" else GEM_RATES
+
+
+def get_pool_rates(pool: str) -> dict:
+    """Read independent Coin/Gem rarity weights from PostgreSQL."""
+    defaults = dict(_default_rates(pool))
+    doc = gacha_rates_col.find_one({"pool": pool}) or {}
+    saved = doc.get("rates") or {}
+    for rarity in defaults:
+        try:
+            defaults[rarity] = max(0.0, float(saved.get(rarity, defaults[rarity])))
+        except (TypeError, ValueError):
+            pass
+    return defaults
+
+
+def _set_pool_rate(pool: str, rarity: str, value: float) -> None:
+    rates = get_pool_rates(pool)
+    rates[rarity] = value
+    if sum(rates.values()) <= 0:
+        raise ValueError("At least one rarity rate must be greater than zero.")
+    gacha_rates_col.update_one(
+        {"pool": pool},
+        {"$set": {"pool": pool, "rates": rates}},
+        upsert=True,
+    )
+
+
 HIGH_RARITY = {
     "legendary", "mythic", "ancient", "divine", "immortal", "cosmic",
     "primordial", "omnipotent", "transcendent", "premium edition",
-    "supreme", "crossverse", "cataphract",
+    "supreme", "crossverse", "cataphract", "celestial", "eternal", "ultimate",
 }
 RARITY_EMOJI = {
     "common": "⚪", "uncommon": "🟢", "rare": "🔵", "epic": "🟣",
     "legendary": "🟡", "mythic": "🔴", "ancient": "🟠",
-    "divine": "🔮", "immortal": "👑", "cosmic": "🌌",
+    "divine": "🔮", "celestial": "🌌", "eternal": "♾️", "ultimate": "⚡",
+    "immortal": "👑", "cosmic": "🌌",
     "primordial": "🔱", "omnipotent": "👁️", "transcendent": "♾️",
     "premium edition": "💎", "supreme": "👑", "crossverse": "💠",
     "cataphract": "⚔️",
@@ -69,15 +107,15 @@ def _pool_choice(pool, pity_due=False):
             return random.choice(groups[rarity]), True
         # If no high-tier card exists yet, guarantee the best available tier.
         rarity_order = ["common", "uncommon", "rare", "epic", "legendary", "mythic",
-                        "ancient", "divine", "immortal", "cosmic", "primordial",
+                        "ancient", "divine", "celestial", "eternal", "ultimate", "immortal", "cosmic", "primordial",
                         "omnipotent", "supreme", "transcendent", "premium edition",
                         "crossverse", "cataphract"]
         rarity = max(groups, key=lambda r: rarity_order.index(r) if r in rarity_order else -1)
         return random.choice(groups[rarity]), True
-    rates = COIN_RATES if pool == "coin" else GEM_RATES
+    rates = get_pool_rates(pool)
     available = [(r, rates.get(r, 0)) for r in groups if rates.get(r, 0) > 0]
     if not available:
-        return random.choice(cards), False
+        return None
     rarity = random.choices([x[0] for x in available], weights=[x[1] for x in available], k=1)[0]
     return random.choice(groups[rarity]), False
 
@@ -93,7 +131,10 @@ async def gacha_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "💎 <code>/gemdraw</code> — 20 Gems\n\n"
         "🎯 Pool တစ်ခုစီအတွက် Pity 50 Draws\n"
         "✨ 50 ကြိမ်ပြည့်လျှင် High Rarity အာမခံ\n"
-        "🔐 Coin / Gem Pool နှင့် Pity သီးခြားစီ",
+        "🔐 Coin / Gem Pool နှင့် Pity သီးခြားစီ\n\n"
+        "Owner: <code>/gacharates</code>\n"
+        "<code>/setcoinrate Legendary 5</code>\n"
+        "<code>/setgemrate Legendary 10</code>",
         parse_mode=ParseMode.HTML,
     )
 
@@ -234,6 +275,73 @@ async def _draw(update: Update, context: ContextTypes.DEFAULT_TYPE, pool: str):
         else:
             await msg.reply_text(result_text, parse_mode=ParseMode.HTML)
 
+async def _set_draw_rate(update: Update, context: ContextTypes.DEFAULT_TYPE, pool: str):
+    user = update.effective_user
+    msg = update.effective_message
+    if not user or not msg:
+        return
+    if not OWNER_ID or user.id != OWNER_ID:
+        await msg.reply_text("❌ Bot Owner သာ Draw Rate ပြင်နိုင်ပါသည်။")
+        return
+    if len(context.args) < 2:
+        await msg.reply_text(
+            f"အသုံးပြုပုံ: /set{pool}rate [Rarity] [Percent]\n"
+            f"ဥပမာ: /set{pool}rate Legendary 5"
+        )
+        return
+    rarity_input = " ".join(context.args[:-1]).casefold()
+    known = set(COIN_RATES) | set(GEM_RATES)
+    rarity = next((key for key in sorted(known, key=len, reverse=True)
+                   if key == rarity_input), None)
+    try:
+        value = float(context.args[-1])
+        if not 0 <= value <= 100:
+            raise ValueError
+    except ValueError:
+        await msg.reply_text("❌ ရာခိုင်နှုန်းကို 0 မှ 100 အတွင်း ထည့်ပါ။")
+        return
+    if not rarity:
+        await msg.reply_text("❌ Rarity အမည် မမှန်ပါ။ /gacharates ဖြင့် စာရင်းကြည့်ပါ။")
+        return
+    try:
+        _set_pool_rate(pool, rarity, value)
+    except ValueError:
+        await msg.reply_text("❌ Draw Rate အားလုံး 0 မဖြစ်ရပါ။")
+        return
+    label = "Coin" if pool == "coin" else "Gem"
+    await msg.reply_text(
+        f"✅ <b>{label} Draw Rate ပြင်ပြီးပါပြီ။</b>\n"
+        f"{escape(rarity.title())}: <b>{value:g}%</b>\n"
+        "PostgreSQL ထဲတွင် သိမ်းပြီးပါပြီ။",
+        parse_mode=ParseMode.HTML,
+    )
+
+
+async def set_coin_rate_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _set_draw_rate(update, context, "coin")
+
+
+async def set_gem_rate_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await _set_draw_rate(update, context, "gem")
+
+
+async def gacha_rates_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    lines = ["🎲 <b>NEXUS DRAW RATES</b>"]
+    for pool, title in (("coin", "🪙 COIN DRAW"), ("gem", "💎 GEM DRAW")):
+        rates = get_pool_rates(pool)
+        total = sum(rates.values())
+        lines.append(f"\n<b>{title}</b>")
+        for rarity, rate in rates.items():
+            effective = rate / total * 100 if total else 0
+            lines.append(f"• {escape(rarity.title())}: <b>{rate:g}%</b> <i>({effective:.2f}% effective)</i>")
+    lines.append(
+        "\nOwner Commands:\n"
+        "<code>/setcoinrate Legendary 5</code>\n"
+        "<code>/setgemrate Legendary 10</code>"
+    )
+    await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
+
+
 async def coin_draw_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await _draw(update, context, "coin")
 
@@ -245,4 +353,7 @@ def get_gacha_handlers():
         CommandHandler("gacha", gacha_command, block=False),
         CommandHandler("coindraw", coin_draw_command, block=False),
         CommandHandler("gemdraw", gem_draw_command, block=False),
+        CommandHandler("gacharates", gacha_rates_command, block=False),
+        CommandHandler("setcoinrate", set_coin_rate_command, block=False),
+        CommandHandler("setgemrate", set_gem_rate_command, block=False),
     ]
