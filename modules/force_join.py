@@ -185,9 +185,10 @@ async def force_join_middleware(update: Update, context: ContextTypes.DEFAULT_TY
 
     message_text = (update.effective_message.text or "").strip()
 
-    # Force Join applies to slash commands only.
-    # Ordinary group messages must pass through without a membership prompt.
-    if not message_text.startswith("/"):
+    # Force Join applies ONLY when a user tries to catch a card with /maybe.
+    # All other commands and ordinary messages must pass through.
+    import re
+    if not re.match(r"^/maybe(?:@\\w+)?(?:\\s|$)", message_text, re.IGNORECASE):
         return
 
     if update.effective_user.id in ADMIN_IDS:
