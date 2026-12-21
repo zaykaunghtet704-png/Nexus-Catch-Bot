@@ -282,7 +282,7 @@ async def _set_draw_rate(update: Update, context: ContextTypes.DEFAULT_TYPE, poo
         return
     if len(context.args) < 2:
         await msg.reply_text(
-            f"အသုံးပြုပုံ: /set{pool}rate [Rarity] [Percent]\\n"
+            f"အသုံးပြုပုံ: /set{pool}rate [Rarity] [Percent]\n"
             f"ဥပမာ: /set{pool}rate Legendary 5"
         )
         return
@@ -307,8 +307,8 @@ async def _set_draw_rate(update: Update, context: ContextTypes.DEFAULT_TYPE, poo
         return
     label = "Coin" if pool == "coin" else "Gem"
     await msg.reply_text(
-        f"✅ <b>{label} Draw Rate ပြင်ပြီးပါပြီ။</b>\\n"
-        f"{escape(rarity.title())}: <b>{value:g}%</b>\\n"
+        f"✅ <b>{label} Draw Rate ပြင်ပြီးပါပြီ။</b>\n"
+        f"{escape(rarity.title())}: <b>{value:g}%</b>\n"
         "PostgreSQL ထဲတွင် သိမ်းပြီးပါပြီ။",
         parse_mode=ParseMode.HTML,
     )
@@ -327,16 +327,16 @@ async def gacha_rates_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     for pool, title in (("coin", "🪙 COIN DRAW"), ("gem", "💎 GEM DRAW")):
         rates = get_pool_rates(pool)
         total = sum(rates.values())
-        lines.append(f"\\n<b>{title}</b>")
+        lines.append(f"\n<b>{title}</b>")
         for rarity, rate in rates.items():
             effective = rate / total * 100 if total else 0
             lines.append(f"• {escape(rarity.title())}: <b>{rate:g}%</b> <i>({effective:.2f}% effective)</i>")
     lines.append(
-        "\\nOwner Commands:\\n"
-        "<code>/setcoinrate Legendary 5</code>\\n"
+        "\nOwner Commands:\n"
+        "<code>/setcoinrate Legendary 5</code>\n"
         "<code>/setgemrate Legendary 10</code>"
     )
-    await update.effective_message.reply_text("\\n".join(lines), parse_mode=ParseMode.HTML)
+    await update.effective_message.reply_text("\n".join(lines), parse_mode=ParseMode.HTML)
 
 
 async def coin_draw_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
