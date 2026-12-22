@@ -2,6 +2,7 @@
 modules/inline_search.py - Inline Query & Search Functionality
 """
 from html import escape
+import re
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultPhoto
 from telegram.constants import ParseMode
 from telegram.ext import CommandHandler, InlineQueryHandler, CallbackQueryHandler, ContextTypes
@@ -26,22 +27,45 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
     query = inline.query.strip()
     is_collection = query.lower() == "collection" or query.lower().startswith("collection ")
 
+    # Telegram inline mode returns at most 50 results per page. Use offset
+    # pagination so the full database remains searchable as it grows.
+    try:
+        offset = max(0, int(inline.offset or "0"))
+    except (TypeError, ValueError):
+        offset = 0
+    page_size = 50
+
     if is_collection:
         # Always use the Telegram sender's ID; never trust a user ID from query text.
         owner_id = inline.from_user.id
         search_term = query[len("collection"):].strip()
-        owned_cards = list(inventory_col.find({"user_id": owner_id}).limit(50))
+        owned_cards = list(inventory_col.find({"user_id": owner_id}))
         if search_term:
+            needle = search_term.casefold()
             owned_cards = [
                 card for card in owned_cards
-                if search_term.casefold() in str(card.get("name", "")).casefold()
-                or search_term.casefold() in str(card.get("anime", "")).casefold()
+                if needle in str(card.get("name", "")).casefold()
+                or needle in str(card.get("anime", "")).casefold()
+                or needle in str(card.get("card_id") or card.get("id") or "").casefold()
             ]
-        cards = owned_cards
-    elif query:
-        cards = list(cards_col.find({"name": {"$regex": query, "$options": "i"}}).limit(50))
+        owned_cards.sort(key=lambda card: str(card.get("created_at") or ""), reverse=True)
+        has_more = len(owned_cards) > offset + page_size
+        cards = owned_cards[offset:offset + page_size]
     else:
-        cards = list(cards_col.find().limit(50))
+        if query:
+            # Search character name, anime name, and both supported card ID fields.
+            pattern = re.escape(query)
+            search_filter = {"$or": [
+                {"name": {"$regex": pattern, "$options": "i"}},
+                {"anime": {"$regex": pattern, "$options": "i"}},
+                {"card_id": {"$regex": pattern, "$options": "i"}},
+                {"id": {"$regex": pattern, "$options": "i"}},
+            ]}
+        else:
+            search_filter = {}
+        all_cards = list(cards_col.find(search_filter).sort("created_at", -1))
+        has_more = len(all_cards) > offset + page_size
+        cards = all_cards[offset:offset + page_size]
 
     results = []
     for index, card in enumerate(cards):
@@ -86,7 +110,13 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
             )
         )
 
-    await inline.answer(results, cache_time=1, is_personal=is_collection)
+    next_offset = str(offset + page_size) if has_more else ""
+    await inline.answer(
+        results,
+        cache_time=1,
+        is_personal=is_collection,
+        next_offset=next_offset,
+    )
 
 
 async def search_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
