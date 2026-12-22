@@ -3,7 +3,8 @@ modules/inline_search.py - Inline Query & Search Functionality
 """
 from html import escape
 import re
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InlineQueryResultPhoto
+from telegram import (Update, InlineKeyboardButton, InlineKeyboardMarkup,
+                      InlineQueryResultPhoto, InlineQueryResultCachedVideo)
 from telegram.constants import ParseMode
 from telegram.ext import CommandHandler, InlineQueryHandler, CallbackQueryHandler, ContextTypes
 from database import cards_col, inventory_col, users_col, chats_col
@@ -74,6 +75,10 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
         anime = escape(str(card.get("anime", "Unknown")))
         rarity = escape(str(card.get("rarity", "Common")))
         img_url = card.get("img_url") or card.get("image") or "https://via.placeholder.com/300"
+        media_type = str(card.get("media_type") or "photo").lower()
+        video_file_id = card.get("video_file_id") or (
+            card.get("telegram_file_id") if media_type == "video" else None
+        )
 
         if is_collection:
             caption = (
@@ -99,16 +104,30 @@ async def inline_query_handler(update: Update, context: ContextTypes.DEFAULT_TYP
             ]
         ])
 
-        results.append(
-            InlineQueryResultPhoto(
-                id=result_id,
-                photo_url=img_url,
-                thumbnail_url=img_url,
-                caption=caption,
-                parse_mode=ParseMode.HTML,
-                reply_markup=keyboard
+        if media_type == "video" and video_file_id:
+            # Cached Telegram video file IDs are required for inline video results.
+            results.append(
+                InlineQueryResultCachedVideo(
+                    id=result_id,
+                    video_file_id=video_file_id,
+                    title=f"{name} — {anime}",
+                    description=f"Card ID: {cid} | Rarity: {rarity}",
+                    caption=caption,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=keyboard,
+                )
             )
-        )
+        else:
+            results.append(
+                InlineQueryResultPhoto(
+                    id=result_id,
+                    photo_url=img_url,
+                    thumbnail_url=img_url,
+                    caption=caption,
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=keyboard
+                )
+            )
 
     next_offset = str(offset + page_size) if has_more else ""
     await inline.answer(
